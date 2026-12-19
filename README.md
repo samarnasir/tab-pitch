@@ -18,6 +18,8 @@ Pop out opens a small tuner window that stays above other apps. Full screen show
 
 Made for desktop Chrome or Edge. Capturing tab or system audio, the pop-out window and MP4 recording need them. Files and the mic also work in other browsers, and video falls back to WebM where MP4 recording isn't available.
 
+On phones and tablets, open the song as a file (MP3 or MP4) and sing into the mic. Mobile browsers can't share other apps' sound, so the tab option is hidden there. Tap "Add to home screen" at the top to install it like an app: it opens full screen from its own icon, works offline once loaded, and keeps the screen on while listening. On iPhone and iPad the button shows the Share menu steps, since Safari has no install prompt.
+
 When sharing tab audio, pick Entire screen and tick "Share system audio" to hear every app, or pick one tab. Wear headphones when singing along, or the mic hears the song too.
 
 ## How it works
