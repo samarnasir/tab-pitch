@@ -1,0 +1,2436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tab Pitch</title>
+<style>
+  :root {
+    --bg: #121315;
+    --panel: #1a1b1e;
+    --panel2: #1f2023;
+    --line: #2a2c30;
+    --line2: #3a3c41;
+    --text: #ebe8e2;
+    --muted: #8d8a84;
+    --faint: #5c5954;
+    --amber: #f0b44c;
+    --blue: #7fb2ff;
+    --green: #74d39a;
+    --red: #e7735f;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 system-ui, "Segoe UI", sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  main {
+    width: min(1040px, 100%);
+    padding: 22px 20px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: 0.01em; }
+  #status { color: var(--muted); font-size: 13px; text-align: right; }
+  #status.live { color: var(--green); }
+  #status.err { color: var(--red); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--src); display: inline-block; flex: none; }
+  .mono { font-family: var(--mono); }
+
+  /* ---------- buttons and inputs ---------- */
+  button, select {
+    font: inherit;
+    font-size: 14px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--panel2);
+    color: var(--text);
+    padding: 8px 13px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  select { padding: 8px 9px; max-width: 210px; }
+  button:hover, select:hover { border-color: #4a4c52; }
+  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  button.primary { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+  button.primary:hover { background: #fff; }
+  button.on { border-color: var(--src); color: var(--src); background: var(--panel); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  input[type=range] { accent-color: var(--amber); }
+
+  /* ---------- toolbar ---------- */
+  .toolbar {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 0;
+  }
+  .group { display: flex; align-items: center; gap: 8px; padding: 0 14px; flex-wrap: wrap; }
+  .group:first-child { padding-left: 2px; }
+  .group + .group { border-left: 1px solid var(--line); }
+  .group.end { margin-left: auto; border-left: 0; padding-right: 2px; }
+  .glabel { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); margin-right: 2px; }
+  #recBtn::before {
+    content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--red); margin-right: 8px; vertical-align: 1px;
+  }
+  #recBtn.recording { border-color: var(--red); color: var(--red); font-family: var(--mono); }
+  #recBtn.recording::before { border-radius: 2px; }
+
+  /* ---------- file bar ---------- */
+  .filebar {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    --src: var(--blue);
+  }
+  .filebar[hidden] { display: none; }
+  .filebar .fname { font-size: 14px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filebar .ftime { font: 13px var(--mono); color: var(--muted); min-width: 92px; }
+  .filebar #seek { flex: 1; min-width: 160px; accent-color: var(--blue); }
+  .filebar .vol { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .filebar .vol input { width: 90px; accent-color: var(--blue); }
+  .filebar #playBtn { min-width: 74px; }
+  .prog { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); width: 100%; }
+  .prog[hidden] { display: none; }
+  .prog .bar { flex: 1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .prog .bar i { display: block; height: 100%; width: 0; background: var(--blue); }
+
+  /* ---------- readouts ---------- */
+  #readouts { display: flex; flex-direction: column; gap: 12px; }
+  .cards { display: grid; gap: 12px; }
+  #readouts.both .cards { grid-template-columns: 1fr 1fr; }
+
+  .readout {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 22px 16px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 6px 20px;
+    transition: opacity 0.25s;
+  }
+  .readout[hidden] { display: none; }
+  .readout.idle { opacity: 0.38; }
+  .src {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--muted);
+    min-width: 0;
+  }
+  .src .srcname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src i { width: 8px; height: 8px; border-radius: 50%; background: var(--src); display: inline-block; flex: none; }
+  .note {
+    font-size: 96px;
+    line-height: 0.9;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    display: flex;
+    align-items: flex-start;
+  }
+  .note sup { font-size: 30px; margin: 8px 0 0 4px; font-weight: 500; color: var(--muted); }
+  .note sub { font-size: 30px; align-self: flex-end; margin-left: 2px; font-weight: 500; color: var(--muted); }
+  .nums { text-align: right; font-family: var(--mono); }
+  .cents { font-size: 30px; font-weight: 600; }
+  .cents.ok { color: var(--green); }
+  .freq { color: var(--muted); font-size: 15px; }
+  .clarity { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+  #readouts.both .note { font-size: 72px; }
+  #readouts.both .note sup, #readouts.both .note sub { font-size: 22px; }
+  #readouts.both .cents { font-size: 24px; }
+  #readouts.both .freq { font-size: 13px; }
+
+  .meter { grid-column: 1 / -1; margin-top: 10px; }
+  .scale {
+    position: relative;
+    height: 36px;
+    border-top: 1px solid var(--line);
+  }
+  .tick { position: absolute; top: 0; width: 1px; height: 10px; background: var(--line); }
+  .tick.major { height: 18px; background: #45474c; }
+  .tick.zero { height: 24px; background: var(--green); width: 2px; margin-left: -0.5px; }
+  .zone {
+    position: absolute; top: 0; height: 6px;
+    background: rgba(116, 211, 154, 0.18);
+  }
+  .needle {
+    position: absolute; top: -9px; width: 3px; height: 32px;
+    margin-left: -1.5px; border-radius: 2px;
+    background: var(--src);
+    left: 50%;
+    transition: background 0.15s;
+  }
+  .needle.ok { background: var(--green); }
+  .labels { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--muted); }
+
+  .match {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px 20px;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    transition: opacity 0.25s;
+  }
+  #readouts.both .match { display: flex; }
+  .match.idle { opacity: 0.45; }
+  .match .mlabel { color: var(--muted); font-size: 13px; }
+  .match .mval { font-size: 19px; font-weight: 600; }
+  .match .mval.ok { color: var(--green); }
+  .match .mshape { color: var(--text); font: 13px var(--mono); }
+  .match .mpct { margin-left: auto; color: var(--muted); font: 13px var(--mono); }
+
+  /* ---------- graph ---------- */
+  #stage { position: relative; }
+  canvas#trail {
+    width: 100%;
+    height: clamp(300px, 58vh, 620px);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    display: block;
+  }
+  #stage.full { position: fixed; inset: 0; z-index: 50; background: var(--bg); }
+  #stage.full canvas#trail { height: 100vh; border: 0; border-radius: 0; }
+  .hud {
+    display: none;
+    position: absolute; top: 14px; right: 16px;
+    max-width: calc(100% - 120px);   /* stays clear of the keyboard */
+    flex-wrap: wrap;
+    background: rgba(18, 19, 21, 0.86);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 14px;
+    gap: 18px;
+    align-items: center;
+    font-family: var(--mono);
+  }
+  #stage.full .hud { display: flex; }
+  .hud .hsrc { display: flex; align-items: baseline; gap: 8px; }
+  .hud .hsrc[hidden] { display: none; }
+  .hud .hnote { font: 650 30px system-ui, "Segoe UI", sans-serif; min-width: 2.2em; }
+  .hud .hcents { font-size: 14px; color: var(--muted); min-width: 4em; }
+  .hud .hcents.ok { color: var(--green); }
+  .hud .hmatch { font-size: 13px; color: var(--muted); max-width: 22em; }
+  .hud .hmatch.ok { color: var(--green); }
+  .hud .hrec { color: var(--red); font-size: 13px; }
+  .hud button { padding: 6px 10px; font-size: 13px; }
+
+  #popped {
+    display: none;
+    background: var(--panel);
+    border: 1px dashed var(--line);
+    border-radius: 14px;
+    padding: 14px 22px;
+    color: var(--muted);
+    font-size: 14px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  #popped.show { display: flex; }
+
+  /* drop a file anywhere */
+  #dropzone {
+    display: none;
+    position: fixed; inset: 12px; z-index: 100;
+    border: 2px dashed var(--blue);
+    border-radius: 18px;
+    background: rgba(18, 19, 21, 0.88);
+    align-items: center; justify-content: center;
+    font-size: 20px; color: var(--blue);
+    pointer-events: none;
+  }
+  #dropzone.show { display: flex; }
+
+  /* ---------- reports ---------- */
+  #takes { display: flex; flex-direction: column; gap: 14px; }
+  .take {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 22px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .take header { display: flex; align-items: center; gap: 12px; }
+  .take h2 { font-size: 16px; margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .take .meta { color: var(--muted); font-size: 13px; font-family: var(--mono); margin-right: auto; white-space: nowrap; }
+  .take header button { padding: 5px 10px; font-size: 13px; }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .tile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .tile .tl { font-size: 12px; color: var(--muted); }
+  .tile .tv { font: 600 22px var(--mono); margin: 2px 0; }
+  .tile .tv.good { color: var(--green); }
+  .tile .tv.mid { color: var(--amber); }
+  .tile .tv.low { color: var(--red); }
+  .tile .ts { font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .take .chart { position: relative; }
+  .take canvas { width: 100%; height: 170px; display: block; border-radius: 8px; background: #16171a; }
+  .take .chart.seekable canvas { cursor: pointer; }
+  .take .playhead { position: absolute; top: 0; bottom: 16px; width: 2px; background: rgba(235, 232, 226, 0.6); display: none; pointer-events: none; }
+  .take .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+  .take .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .take .legend .offk { width: 14px; height: 9px; background: rgba(231, 115, 95, 0.3); border-radius: 2px; }
+  .take .vid { display: flex; flex-direction: column; gap: 10px; }
+  .take video { width: 100%; max-height: 360px; border-radius: 8px; background: #000; }
+  .take .vrow { display: flex; align-items: center; gap: 14px; }
+  .take .vwait { color: var(--muted); font-size: 13px; }
+  .take a.dl {
+    font-size: 14px; font-weight: 600; text-decoration: none;
+    background: var(--text); color: var(--bg);
+    border-radius: 9px; padding: 8px 14px;
+  }
+  .take a.dl:hover { background: #fff; }
+  .take .insights { margin: 0; font-size: 14px; line-height: 1.55; color: #d6d2cb; max-width: 76ch; }
+
+  /* ---------- folding panels ---------- */
+  details.panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 0 18px;
+  }
+  details.panel summary {
+    cursor: pointer;
+    padding: 13px 0;
+    font-size: 14px;
+    color: var(--muted);
+    list-style: none;
+    display: flex; align-items: center; gap: 10px;
+  }
+  details.panel summary::-webkit-details-marker { display: none; }
+  details.panel summary::before { content: "+"; font-family: var(--mono); width: 10px; }
+  details.panel[open] summary::before { content: "\2212"; }
+  details.panel[open] { padding-bottom: 18px; }
+  .settings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px 22px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .settings label { display: flex; flex-direction: column; gap: 6px; }
+  .settings .row { display: flex; justify-content: space-between; }
+  .settings output { font-family: var(--mono); color: var(--text); }
+  .settings input[type=range] { width: 100%; }
+  input[type=number] {
+    width: 100%;
+    font: 14px var(--mono);
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 6px 8px;
+  }
+  .help { color: #c9c5bd; font-size: 14px; line-height: 1.6; max-width: 76ch; }
+  .help p { margin: 0 0 10px; }
+  .help kbd {
+    font: 12px var(--mono);
+    border: 1px solid var(--line2);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 6px;
+    color: var(--text);
+  }
+
+  /* ---------- inside the pop-out window ---------- */
+  body.pip { display: block; overflow: hidden; }
+  body.pip #readouts { height: 100vh; gap: 0; }
+  body.pip .cards { flex: 1; gap: 0; min-height: 0; }
+  body.pip .readout { border: 0; border-radius: 0; padding: 8px 14px 6px; gap: 2px 10px; }
+  body.pip #readouts.both .readout + .readout { border-left: 1px solid var(--line); }
+  body.pip .note { font-size: min(28vw, 44vh); }
+  body.pip .note sup, body.pip .note sub { font-size: min(8vw, 13vh); }
+  body.pip .note sup { margin-top: 4px; }
+  body.pip .cents { font-size: min(8vw, 13vh); }
+  body.pip #readouts.both .note { font-size: min(14vw, 40vh); }
+  body.pip #readouts.both .note sup, body.pip #readouts.both .note sub,
+  body.pip #readouts.both .cents { font-size: min(4.5vw, 12vh); }
+  body.pip .freq { font-size: 12px; }
+  body.pip .clarity { display: none; }
+  body.pip .src { font-size: 11px; }
+  body.pip .meter { margin-top: 6px; }
+  body.pip .scale { height: 26px; }
+  body.pip .needle { height: 22px; top: -6px; }
+  body.pip .labels { font-size: 10px; }
+  body.pip .match { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 6px 14px; gap: 4px 12px; }
+  body.pip .match .mval { font-size: 15px; }
+  body.pip .match .mpct { display: none; }
+
+  /* narrow windows: keep the graph on screen by shrinking the readouts */
+  @media (max-width: 860px) {
+    main { padding: 14px 12px 40px; gap: 10px; }
+    .group { padding: 0 8px; }
+    .group + .group { border-left: 0; }
+    .group.end { margin-left: 0; }
+    .readout { padding: 10px 14px 10px; gap: 2px 12px; }
+    .note { font-size: 64px; }
+    .note sup, .note sub { font-size: 22px; }
+    .cents { font-size: 22px; }
+    .clarity { display: none; }
+    .meter { margin-top: 6px; }
+    .scale { height: 24px; }
+    .needle { height: 22px; top: -6px; }
+    .labels { display: none; }
+    #readouts.both .note { font-size: 48px; }
+    #readouts.both .note sup, #readouts.both .note sub { font-size: 18px; }
+    #readouts.both .cents { font-size: 18px; }
+    #readouts.both .freq { font-size: 12px; }
+    .match { padding: 8px 14px; }
+    .match .mval { font-size: 16px; }
+    .filebar { gap: 10px; padding: 8px 12px; }
+    .filebar #seek { order: 5; flex-basis: 100%; }
+  }
+  @media (max-width: 460px) {
+    #readouts.both .cards { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>Tab Pitch</h1>
+    <span id="status">Not listening</span>
+  </header>
+
+  <section class="toolbar" aria-label="Sources and recording">
+    <div class="group">
+      <span class="glabel"><i class="dot" style="--src:#7fb2ff"></i>Track</span>
+      <button class="primary" id="tabBtn" title="Hear a browser tab, or the whole computer's sound">Tab or screen</button>
+      <button id="fileBtn" title="Open an MP3, MP4 or other audio or video file. You can also drop one on the page.">Open file</button>
+      <button id="tone" title="A steady tone for checking the detector">Test tone</button>
+      <input type="file" id="fileIn" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.ogg,.webm,.flac,.aac,.mov" hidden>
+    </div>
+    <div class="group">
+      <span class="glabel"><i class="dot" style="--src:#f0b44c"></i>You</span>
+      <button id="micBtn" title="Shortcut: M">Use mic</button>
+      <select id="micSel" title="Which microphone to use"><option value="">Default mic</option></select>
+    </div>
+    <div class="group">
+      <button id="recBtn" title="Shortcut: R">Record</button>
+      <select id="vidSel" title="What Record saves besides the report">
+        <option value="sound">Video with sound</option>
+        <option value="picture">Video, no sound</option>
+        <option value="off">No video</option>
+      </select>
+    </div>
+    <div class="group end">
+      <button id="fsBtn" title="Shortcut: F">Full screen</button>
+      <button id="popout">Pop out</button>
+    </div>
+  </section>
+
+  <section class="filebar" id="filebar" hidden aria-label="Song file">
+    <button class="primary" id="playBtn" title="Shortcut: Space">Play</button>
+    <span class="fname" id="fileName"></span>
+    <span class="ftime" id="fileTime">0:00 / 0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position in the song">
+    <label class="vol">Volume <input type="range" id="vol" min="0" max="100" value="80"></label>
+    <button id="fileClose">Close</button>
+    <div class="prog" id="fileProg" hidden><span id="fileProgText">Reading the song's notes</span><span class="bar"><i id="fileProgBar"></i></span></div>
+  </section>
+
+  <section id="readouts">
+    <div class="cards" id="cards"></div>
+    <div class="match idle" id="match">
+      <span class="mlabel">You vs the track</span>
+      <span class="mval" id="matchVal">Waiting for both</span>
+      <span class="mshape" id="matchShape"></span>
+      <span class="mpct" id="matchPct"></span>
+    </div>
+  </section>
+
+  <div id="popped">
+    <span>The tuner is in its pop-out window.</span>
+    <button id="popBack">Bring it back</button>
+  </div>
+
+  <div id="stage">
+    <canvas id="trail"></canvas>
+    <div class="hud" id="hud">
+      <div class="hsrc" id="hudTab"><span class="dot"></span><span class="hnote">--</span><span class="hcents"></span></div>
+      <div class="hsrc" id="hudMic"><span class="dot"></span><span class="hnote">--</span><span class="hcents"></span></div>
+      <div class="hmatch" id="hudMatch"></div>
+      <div class="hrec" id="hudRec"></div>
+      <button id="fsExit">Exit</button>
+    </div>
+  </div>
+
+  <section id="takes"></section>
+
+  <details class="panel">
+    <summary>How to use</summary>
+    <div class="help">
+      <p>Pick a track first. <b>Tab or screen</b> makes Chrome ask what to share: choose Entire screen and tick "Share system audio" to hear every app, or choose one tab to hear only that tab. <b>Open file</b> takes an MP3, MP4 or most other audio and video files, or you can drop one on the page. A file is read all the way through first, so the graph can show the notes coming up and you get a report on the whole song.</p>
+      <p>Turn on <b>Use mic</b> to sing along. Your line is amber and the track's is blue. The bar under the readouts says whether you're on the track's note, and the shape score says whether your line rises and falls with it. Wear headphones, or the mic will pick up the song from your speakers.</p>
+      <p><b>Record</b> scores everything between Record and Stop, and can also save a video of the graph to download as MP4. With a file loaded, Record starts the song and stops when it ends.</p>
+      <p>Chrome pauses drawing in tabs you can't see, so keep this page in its own window or use Pop out for a small tuner that floats above everything. Full mixes with chords and drums will jump around, since the detector follows one voice at a time.</p>
+      <p>Shortcuts: <kbd>Space</kbd> play or pause the file, <kbd>R</kbd> record, <kbd>M</kbd> mic, <kbd>F</kbd> full screen, <kbd>Esc</kbd> leave full screen.</p>
+    </div>
+  </details>
+
+  <details class="panel">
+    <summary>Detector settings</summary>
+    <div class="settings">
+      <label>
+        <span class="row"><span>Reference A4</span><output id="a4out">440 Hz</output></span>
+        <input type="number" id="a4" value="440" min="400" max="480" step="0.5">
+      </label>
+      <label>
+        <span class="row"><span>Noise gate</span><output id="gateout">-50 dB</output></span>
+        <input type="range" id="gate" min="-80" max="-20" step="1" value="-50">
+      </label>
+      <label>
+        <span class="row"><span>Detector strictness</span><output id="threshout">0.20</output></span>
+        <input type="range" id="thresh" min="0.05" max="0.35" step="0.01" value="0.2">
+      </label>
+      <label>
+        <span class="row"><span>Test tone</span><output id="toneout">440.0 Hz</output></span>
+        <input type="range" id="toneFreq" min="0" max="1000" step="1" value="600">
+      </label>
+    </div>
+  </details>
+</main>
+<div id="dropzone">Drop to open as the track</div>
+
+<script>
+(() => {
+  const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const IS_BLACK = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+  const MIN_HZ = 50;
+  const MAX_HZ = 2000;
+  const TRAIL_SECONDS = 8;
+  const IN_TUNE_CENTS = 5;
+  const HOLD_MS = 150;          // how long a tracked note may drop out and still be followed
+  const LOOSEN = 0.15;          // how much looser the follow-on check is than the main one
+  const LEAP = 7;               // semitones; bigger jumps need a second frame to agree
+  const IDLE_MS = 400;          // after this long without pitch, the readout greys out
+  const MATCH_CENTS = 25;       // singing within this of the track counts as on the note
+  const MATCH_WINDOW_MS = 10000;
+  const GRAPH_SPAN = 25;        // semitones on the normal graph (a bit over two octaves)
+  // Full screen shows every note the detector can hear: G1 (49 Hz) to B6 (1976 Hz).
+  const FULL_LO = 31, FULL_HI = 95;
+  const GRID_MS = 20;           // pitch lines are compared on a 50-per-second grid
+  const MAX_LAG_MS = 400;       // how far behind the track your singing may be and still line up
+  const LIVE_SECONDS = 5;       // live shape score looks at this much of the past
+  const PLAYHEAD = 0.7;         // with a file, "now" sits this far across the graph; the rest shows what's coming
+
+  const $ = (id) => document.getElementById(id);
+  const ui = {
+    status: $("status"), readouts: $("readouts"), cards: $("cards"),
+    match: $("match"), matchVal: $("matchVal"), matchShape: $("matchShape"), matchPct: $("matchPct"),
+    popped: $("popped"), popBack: $("popBack"),
+    tabBtn: $("tabBtn"), fileBtn: $("fileBtn"), fileIn: $("fileIn"), tone: $("tone"),
+    micBtn: $("micBtn"), micSel: $("micSel"),
+    recBtn: $("recBtn"), vidSel: $("vidSel"), fsBtn: $("fsBtn"), popout: $("popout"),
+    filebar: $("filebar"), playBtn: $("playBtn"), fileName: $("fileName"), fileTime: $("fileTime"),
+    seek: $("seek"), vol: $("vol"), fileClose: $("fileClose"),
+    fileProg: $("fileProg"), fileProgText: $("fileProgText"), fileProgBar: $("fileProgBar"),
+    stage: $("stage"), hud: $("hud"), hudTab: $("hudTab"), hudMic: $("hudMic"),
+    hudMatch: $("hudMatch"), hudRec: $("hudRec"), fsExit: $("fsExit"),
+    takes: $("takes"), dropzone: $("dropzone"),
+    a4: $("a4"), a4out: $("a4out"), gate: $("gate"), gateout: $("gateout"),
+    thresh: $("thresh"), threshout: $("threshout"),
+    toneFreq: $("toneFreq"), toneout: $("toneout"),
+    trail: $("trail"),
+  };
+
+  const settings = { a4: 440, gateDb: -50, threshold: 0.2 };
+
+  let ctx = null;
+  let windowSize = 2048;      // samples per YIN frame; 4096 above 50 kHz so 50 Hz still fits
+  let yinBuf = new Float32Array(4096);
+  let raf = 0;
+  let rafWin = window;        // window whose frame clock drives tick()
+  let pipWin = null;          // the pop-out window, when open
+  let viewCenter = 64;        // MIDI number in the middle of the normal graph
+  const matchLog = [];        // { t, ok } while both sources are sounding
+  const history = [];         // { t, tab, mic } for the last few seconds, for the live shape score
+  let liveShape = null, lastShapeAt = 0;
+  let rec = null;             // { startedAt, samples: [{ t, tab, mic }] } while recording
+  let takeCount = 0;
+  const trackKeyHist = new Array(12).fill(0);   // the track's notes since it started, for its key
+  let song = null;            // the open file: buffer, pitch line, player state
+
+  // ---------- sources ----------
+
+  function newPitchState() {
+    return { lastHz: 0, pendingHz: 0, lastPitchAt: -1e9, recent: [] };
+  }
+
+  function makeTrack(key, label, color) {
+    const card = document.createElement("div");
+    card.className = "readout idle";
+    card.style.setProperty("--src", color);
+    card.innerHTML =
+      '<div class="src"><i></i><span class="srcname"></span></div>' +
+      '<div class="note">--</div>' +
+      '<div class="nums"><div class="cents">&nbsp;</div><div class="freq">&nbsp;</div><div class="clarity">&nbsp;</div></div>' +
+      '<div class="meter"><div class="scale"><div class="zone"></div><div class="needle"></div></div>' +
+      '<div class="labels"><span>-50</span><span>-25</span><span>0</span><span>+25</span><span>+50</span></div></div>';
+    const scale = card.querySelector(".scale");
+    for (let c = -50; c <= 50; c += 5) {
+      const t = document.createElement("div");
+      t.className = "tick" + (c === 0 ? " zero" : c % 25 === 0 ? " major" : "");
+      t.style.left = (50 + c) + "%";
+      scale.appendChild(t);
+    }
+    const zone = card.querySelector(".zone");
+    zone.style.left = (50 - IN_TUNE_CENTS) + "%";
+    zone.style.width = (IN_TUNE_CENTS * 2) + "%";
+    ui.cards.appendChild(card);
+    const q = (s) => card.querySelector(s);
+    const track = Object.assign(newPitchState(), {
+      key, label, color, card,
+      el: { note: q(".note"), cents: q(".cents"), freq: q(".freq"), clarity: q(".clarity"), needle: q(".needle"), name: q(".srcname") },
+      analyser: null, frame: null,
+      node: null, stream: null, osc: null, oscGain: null, song: null,
+      active: false,
+      shownCents: 0, lastMidi: null, curMidi: null,
+      trail: [],
+    });
+    track.el.name.textContent = label;
+    return track;
+  }
+
+  const tracks = {
+    tab: makeTrack("tab", "Track", "#7fb2ff"),
+    mic: makeTrack("mic", "Your mic", "#f0b44c"),
+  };
+  const trackList = [tracks.tab, tracks.mic];
+  ui.tabBtn.style.setProperty("--src", tracks.tab.color);
+  ui.fileBtn.style.setProperty("--src", tracks.tab.color);
+  ui.tone.style.setProperty("--src", tracks.tab.color);
+  ui.micBtn.style.setProperty("--src", tracks.mic.color);
+  ui.hudTab.style.setProperty("--src", tracks.tab.color);
+  ui.hudMic.style.setProperty("--src", tracks.mic.color);
+
+  // ---------- pitch detection (YIN, de Cheveigne & Kawahara 2002) ----------
+
+  function yin(buf, sampleRate, threshold) {
+    const minTau = Math.max(2, Math.floor(sampleRate / MAX_HZ));
+    const maxTau = Math.min(Math.floor(buf.length / 2), Math.ceil(sampleRate / MIN_HZ));
+    const W = buf.length - maxTau;
+    if (yinBuf.length < maxTau + 2) yinBuf = new Float32Array(maxTau + 2);
+    const d = yinBuf;
+
+    // 1. difference function
+    d[0] = 0;
+    for (let tau = 1; tau <= maxTau; tau++) {
+      let sum = 0;
+      for (let i = 0; i < W; i++) {
+        const delta = buf[i] - buf[i + tau];
+        sum += delta * delta;
+      }
+      d[tau] = sum;
+    }
+
+    // 2. cumulative mean normalised difference
+    d[0] = 1;
+    let running = 0;
+    for (let tau = 1; tau <= maxTau; tau++) {
+      running += d[tau];
+      d[tau] = running > 0 ? d[tau] * tau / running : 1;
+    }
+
+    // 3. absolute threshold: first dip below it, then slide to the bottom of that dip
+    let tau = -1;
+    for (let t = minTau; t < maxTau; t++) {
+      if (d[t] < threshold) {
+        while (t + 1 < maxTau && d[t + 1] < d[t]) t++;
+        tau = t;
+        break;
+      }
+    }
+    if (tau < 0) return null;
+
+    // 3b. With noisy or breathy sound the dip at the real period can miss the
+    // threshold while the dip at 2, 3 or 4 periods gets under it, which reads
+    // as one or two octaves low. If a clear dip sits at a fraction of tau, use it.
+    const subLimit = Math.max(threshold * 2, 0.35);
+    for (const k of [4, 3, 2]) {
+      const sub = tau / k;
+      if (sub < minTau + 2) continue;
+      const lo = Math.max(minTau, Math.floor(sub) - 2);
+      const hi = Math.min(maxTau - 1, Math.ceil(sub) + 2);
+      let best = lo;
+      for (let t = lo + 1; t <= hi; t++) if (d[t] < d[best]) best = t;
+      if (best > lo && best < hi && d[best] < subLimit) { tau = best; break; }
+    }
+
+    // 4. parabolic interpolation around the dip
+    let better = tau;
+    if (tau > 1 && tau < maxTau) {
+      const a = d[tau - 1], b = d[tau], c = d[tau + 1];
+      const denom = a + c - 2 * b;
+      if (denom !== 0) better = tau + (a - c) / (2 * denom);
+    }
+
+    return { hz: sampleRate / better, clarity: 1 - d[tau] };
+  }
+
+  function rmsDb(buf) {
+    let s = 0;
+    for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+    return 10 * Math.log10(s / buf.length + 1e-12);
+  }
+
+  // One frame in, a smoothed pitch out (or null). The state object keeps the
+  // note-following, leap-checking and smoothing between frames, so the same
+  // code runs live and over a whole file.
+  function trackPitch(st, frame, sampleRate, now) {
+    let result = null;
+    if (rmsDb(frame) > settings.gateDb) {
+      result = yin(frame, sampleRate, settings.threshold);
+      // Breathy voices often miss the cutoff mid-note. While a note is being
+      // tracked, accept a looser match if it stays within a semitone of it.
+      if (!result && st.lastHz && now - st.lastPitchAt < HOLD_MS) {
+        const loose = yin(frame, sampleRate, Math.min(0.5, settings.threshold + LOOSEN));
+        if (loose && Math.abs(12 * Math.log2(loose.hz / st.lastHz)) < 1) result = loose;
+      }
+      if (result && (result.hz < MIN_HZ || result.hz > MAX_HZ)) result = null;
+    }
+    // A note starting from silence, or a leap of more than LEAP semitones, must be
+    // confirmed by the next frame. That removes the one-frame octave specks
+    // that show up where notes start and end, at the cost of one frame of delay.
+    if (result) {
+      const fresh = !st.lastHz;
+      const leap = !fresh && Math.abs(12 * Math.log2(result.hz / st.lastHz)) > LEAP;
+      if (fresh || leap) {
+        const confirmed = st.pendingHz && Math.abs(12 * Math.log2(result.hz / st.pendingHz)) < 1;
+        st.pendingHz = confirmed ? 0 : result.hz;
+        if (!confirmed) result = null;
+      } else {
+        st.pendingHz = 0;
+      }
+    } else {
+      st.pendingHz = 0;
+    }
+    if (result) st.lastHz = result.hz;
+    else if (now - st.lastPitchAt >= HOLD_MS) st.lastHz = 0;
+
+    if (result) {
+      // what's shown is the median of the last five frames
+      st.recent.push(result.hz);
+      if (st.recent.length > 5) st.recent.shift();
+      st.lastPitchAt = now;
+      return { hz: median(st.recent), clarity: result.clarity };
+    }
+    if (now - st.lastPitchAt > IDLE_MS) st.recent.length = 0;
+    return null;
+  }
+
+  function hzToMidi(hz) {
+    return 69 + 12 * Math.log2(hz / settings.a4);
+  }
+  function noteName(midi) {
+    return NOTE_NAMES[((midi % 12) + 12) % 12];
+  }
+  function octaveOf(midi) {
+    return Math.floor(midi / 12) - 1;
+  }
+  function fullName(midi) {
+    const m = Math.round(midi);
+    return noteName(m) + octaveOf(m);
+  }
+  function median(arr) {
+    const s = [...arr].sort((x, y) => x - y);
+    return s[s.length >> 1];
+  }
+  function percentile(arr, p) {
+    const s = [...arr].sort((x, y) => x - y);
+    return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
+  }
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function detect(track, now) {
+    track.analyser.getFloatTimeDomainData(track.frame);
+    return trackPitch(track, track.frame, ctx.sampleRate, now);
+  }
+
+  // ---------- audio graph ----------
+
+  function ensureContext() {
+    if (!ctx) {
+      ctx = new AudioContext({ latencyHint: "interactive" });
+      // YIN can only find cycles up to half the window long, so at 96 kHz a
+      // 2048 window would stop at about 94 Hz. A bigger window keeps 50 Hz.
+      windowSize = ctx.sampleRate / MIN_HZ * 2 > 2048 ? 4096 : 2048;
+      for (const t of trackList) {
+        t.analyser = ctx.createAnalyser();
+        t.analyser.fftSize = windowSize;
+        t.analyser.smoothingTimeConstant = 0;
+        t.frame = new Float32Array(windowSize);
+      }
+    }
+    if (ctx.state === "suspended") ctx.resume();
+  }
+
+  function activate(track, node, extra) {
+    deactivate(track, true);
+    Object.assign(track, { node, stream: null, osc: null, oscGain: null, song: null }, extra);
+    node.connect(track.analyser);   // never to ctx.destination for captured audio, or you'd hear it twice
+    track.active = true;
+    if (track === tracks.tab) trackKeyHist.fill(0);   // a new source may be a new song
+    if (rec && rec.video && rec.video.bus) node.connect(rec.video.bus);   // started mid-take: into the video's sound too
+    resetTrack(track);
+    refresh();
+    startLoop();
+  }
+
+  function deactivate(track, quiet) {
+    if (track.osc) { track.osc.stop(); track.osc.disconnect(); }
+    if (track.oscGain) track.oscGain.disconnect();
+    if (track.node) track.node.disconnect();
+    if (track.stream) track.stream.getTracks().forEach((t) => t.stop());
+    track.node = track.stream = track.osc = track.oscGain = track.song = null;
+    const was = track.active;
+    track.active = false;
+    if (quiet) return;
+    resetTrack(track);
+    if (was) refresh();
+    if (!trackList.some((t) => t.active)) {
+      if (rec) stopRec();
+      stopLoop();
+      drawTrail(performance.now());
+    }
+  }
+
+  async function startTab() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      setStatus("This browser can't capture screen audio. Use desktop Chrome or Edge.", "err");
+      return;
+    }
+    ensureContext();
+    let s;
+    try {
+      s = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 1 },
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          suppressLocalAudioPlayback: false,
+        },
+        systemAudio: "include",
+        selfBrowserSurface: "exclude",
+        surfaceSwitching: "include",
+      });
+    } catch (e) {
+      setStatus(e.name === "NotAllowedError" ? "Sharing was cancelled" : "Capture failed: " + e.message, "err");
+      return;
+    }
+    const audio = s.getAudioTracks();
+    if (!audio.length) {
+      s.getTracks().forEach((t) => t.stop());
+      setStatus("No audio came through. Share again and tick the audio checkbox in the picker.", "err");
+      return;
+    }
+    closeSong();
+    // Chrome ends the share if the video track stops, so it keeps running and is ignored.
+    s.getTracks().forEach((t) => t.addEventListener("ended", () => {
+      if (tracks.tab.stream === s) deactivate(tracks.tab);
+    }));
+    activate(tracks.tab, ctx.createMediaStreamSource(new MediaStream(audio)), { stream: s });
+    tracks.tab.el.name.textContent = "Tab or screen audio";
+  }
+
+  // ---------- microphone and the mic picker ----------
+
+  const MIC_KEY = "tabPitch.mic";
+
+  async function listMics() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+    const want = localStorage.getItem(MIC_KEY) || "";
+    ui.micSel.innerHTML = "";
+    ui.micSel.add(new Option("Default mic", ""));
+    let n = 0;
+    for (const d of devices) {
+      // Chrome on Windows also lists "default" and "communications" aliases; the first option covers them
+      if (d.deviceId === "default" || d.deviceId === "communications" || !d.deviceId) continue;
+      n++;
+      // names only show up once the page has been allowed to use a mic
+      ui.micSel.add(new Option(d.label || "Microphone " + n, d.deviceId));
+    }
+    ui.micSel.value = [...ui.micSel.options].some((o) => o.value === want) ? want : "";
+  }
+
+  async function startMic() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus("This browser can't use the microphone.", "err");
+      return;
+    }
+    ensureContext();
+    const id = ui.micSel.value;
+    let s;
+    try {
+      s = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: id ? { exact: id } : undefined,
+          echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+        },
+      });
+    } catch (e) {
+      if (e.name === "OverconstrainedError" || e.name === "NotFoundError") {
+        setStatus("That microphone isn't available any more. Pick another one.", "err");
+        localStorage.removeItem(MIC_KEY);
+        listMics();
+      } else {
+        setStatus(e.name === "NotAllowedError" ? "Mic access was blocked. Allow it from the icon in the address bar." : "Mic failed: " + e.message, "err");
+      }
+      return;
+    }
+    s.getTracks().forEach((t) => t.addEventListener("ended", () => {
+      if (tracks.mic.stream === s) deactivate(tracks.mic);
+    }));
+    activate(tracks.mic, ctx.createMediaStreamSource(s), { stream: s });
+    const label = s.getAudioTracks()[0].label;
+    tracks.mic.el.name.textContent = label ? "Mic: " + label : "Your mic";
+    listMics();   // labels become readable after the first permission
+  }
+
+  function toneHz() {
+    // slider 0..1000 maps to 55..1760 Hz on a log scale (600 is A4 = 440)
+    return 55 * Math.pow(2, (+ui.toneFreq.value / 1000) * 5);
+  }
+
+  function startTone() {
+    ensureContext();
+    closeSong();
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.value = toneHz();
+    const g = ctx.createGain();
+    g.gain.value = 0.12;
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start();
+    activate(tracks.tab, g, { osc, oscGain: g });
+    tracks.tab.el.name.textContent = "Test tone";
+  }
+
+  // ---------- song files: open, read the whole pitch line, play ----------
+
+  async function openSong(file) {
+    if (!file) return;
+    ensureContext();
+    setStatus("Opening " + file.name);
+    let buffer;
+    try {
+      // Chrome decodes the sound out of MP3, M4A, MP4 (AAC), WebM, WAV, OGG and FLAC
+      buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+    } catch (e) {
+      setStatus("Couldn't find sound in " + file.name + " that this browser can read. MP3, M4A, MP4, WAV and WebM work.", "err");
+      return;
+    }
+    closeSong();
+    const pre = ctx.createGain();   // to the detector and the video, always at full level
+    const vol = ctx.createGain();   // to your speakers, at the volume slider's level
+    vol.gain.value = volumeGain();
+    vol.connect(ctx.destination);
+    song = {
+      name: file.name, buffer, duration: buffer.duration,
+      pitch: null,                // Float32Array of Hz per 20 ms, 0 where there's no clear pitch
+      key: null, pre, vol, source: null,
+      playing: false, offset: 0, startedAt: 0,
+      reportEl: null, reportGeom: null,
+    };
+    const s = song;
+    ui.filebar.hidden = false;
+    ui.fileName.textContent = file.name;
+    ui.fileName.title = file.name;
+    updateFileBar();
+    activate(tracks.tab, pre, { song: s });
+    tracks.tab.el.name.textContent = "File: " + file.name;
+
+    // read the pitch line of the whole file, with a progress bar
+    ui.fileProg.hidden = false;
+    const pitch = await analyseBuffer(buffer, (p) => {
+      ui.fileProgBar.style.width = Math.round(p * 100) + "%";
+      ui.fileProgText.textContent = "Reading the song's notes " + Math.round(p * 100) + "%";
+    }, () => song !== s);
+    ui.fileProg.hidden = true;
+    if (song !== s || !pitch) return;   // closed or replaced while reading
+    s.pitch = pitch;
+    const G = { n: pitch.length, tab: Array.from(pitch, (hz) => (hz ? hzToMidi(hz) : null)), mic: new Array(pitch.length).fill(null) };
+    const take = analyseGrid(G, { title: "Song: " + file.name, startedAt: new Date(), song: s });
+    if (take) {
+      s.key = take.key;
+      s.reportEl = renderTake(take, null);
+    }
+    refresh();
+  }
+
+  // Runs the same pitch tracker over the whole file, 50 frames a second.
+  // At 44.1 kHz and up the sound is halved in rate first: pitch up to 2 kHz
+  // doesn't need more, and it makes YIN about four times quicker.
+  async function analyseBuffer(buffer, onProgress, cancelled) {
+    const len = buffer.length, chs = buffer.numberOfChannels;
+    let mono = new Float32Array(len);
+    for (let c = 0; c < chs; c++) {
+      const d = buffer.getChannelData(c);
+      for (let i = 0; i < len; i++) mono[i] += d[i] / chs;
+    }
+    let sr = buffer.sampleRate;
+    if (sr >= 44100) {
+      const half = new Float32Array(len >> 1);
+      for (let i = 0; i < half.length; i++) half[i] = 0.5 * (mono[2 * i] + mono[2 * i + 1]);
+      mono = half;
+      sr /= 2;
+    }
+    const N = sr / MIN_HZ * 2 > 2048 ? 4096 : sr / MIN_HZ * 2 > 1024 ? 2048 : 1024;
+    const hop = sr * GRID_MS / 1000;
+    const n = Math.ceil(mono.length / hop);
+    const out = new Float32Array(n);
+    const st = newPitchState();
+    const frame = new Float32Array(N);
+    let t0 = performance.now();
+    for (let g = 0; g < n; g++) {
+      const end = Math.min(mono.length, Math.round(g * hop));
+      const start = end - N;
+      if (start >= 0) frame.set(mono.subarray(start, end));
+      else { frame.fill(0); frame.set(mono.subarray(0, end), -start); }
+      const r = trackPitch(st, frame, sr, g * GRID_MS);
+      if (r) out[g] = r.hz;
+      if (performance.now() - t0 > 25) {
+        onProgress(g / n);
+        await new Promise((res) => setTimeout(res, 0));   // let the page breathe
+        if (cancelled && cancelled()) return null;
+        t0 = performance.now();
+      }
+    }
+    onProgress(1);
+    return out;
+  }
+
+  function volumeGain() {
+    const v = +ui.vol.value / 100;
+    return v * v;
+  }
+
+  function songPos() {
+    if (!song) return 0;
+    const p = song.playing ? song.offset + (ctx.currentTime - song.startedAt) : song.offset;
+    return Math.min(song.duration, Math.max(0, p));
+  }
+
+  function playSong() {
+    if (!song || song.playing) return;
+    ensureContext();
+    if (!tracks.tab.active || tracks.tab.song !== song) {
+      // the track slot was taken by something else; put the file back
+      activate(tracks.tab, song.pre, { song });
+      tracks.tab.el.name.textContent = "File: " + song.name;
+    }
+    if (song.offset >= song.duration - 0.05) song.offset = 0;
+    const src = ctx.createBufferSource();
+    src.buffer = song.buffer;
+    src.connect(song.pre);
+    src.connect(song.vol);
+    src.start(0, song.offset);
+    song.source = src;
+    song.startedAt = ctx.currentTime;
+    song.playing = true;
+    const s = song;
+    src.onended = () => {
+      if (s.source !== src || !s.playing) return;
+      // reached the end
+      s.playing = false;
+      s.offset = s.duration;
+      s.source = null;
+      if (rec) stopRec();
+      updateFileBar();
+    };
+    updateFileBar();
+    refresh();
+  }
+
+  function pauseSong() {
+    if (!song || !song.playing) return;
+    song.offset = songPos();
+    song.playing = false;
+    const src = song.source;
+    song.source = null;
+    src.onended = null;
+    src.stop();
+    src.disconnect();
+    updateFileBar();
+    refresh();
+  }
+
+  function seekSong(sec) {
+    if (!song) return;
+    const was = song.playing;
+    if (was) pauseSong();
+    song.offset = Math.min(song.duration, Math.max(0, sec));
+    if (was) playSong();
+    updateFileBar();
+  }
+
+  function closeSong() {
+    if (!song) return;
+    const s = song;
+    if (s.playing) pauseSong();
+    song = null;
+    s.vol.disconnect();
+    if (tracks.tab.song === s) deactivate(tracks.tab);
+    if (s.reportEl) {
+      // the report stays, but its chart can't seek a closed file
+      s.reportEl.querySelector(".chart").classList.remove("seekable");
+      const ph = s.reportEl.querySelector(".playhead");
+      if (ph) ph.style.display = "none";
+    }
+    ui.filebar.hidden = true;
+    ui.fileProg.hidden = true;
+    refresh();
+  }
+
+  function updateFileBar() {
+    if (!song) return;
+    const pos = songPos();
+    ui.playBtn.textContent = song.playing ? "Pause" : "Play";
+    const time = fmtTime(pos) + " / " + fmtTime(song.duration);
+    if (ui.fileTime.textContent !== time) ui.fileTime.textContent = time;
+    if (!ui.seek.matches(":active")) ui.seek.value = Math.round(1000 * pos / song.duration);
+    // the playhead on the song report's chart
+    if (song.reportEl && song.reportGeom) {
+      const ph = song.reportEl.querySelector(".playhead");
+      const { left, right } = song.reportGeom;
+      const w = song.reportEl.querySelector("canvas").clientWidth;
+      ph.style.display = "block";
+      ph.style.left = (left + (pos / song.duration) * (w - left - right)) + "px";
+    }
+  }
+
+  // pitch of the open file at a time in seconds, as a MIDI number, or null
+  function songMidiAt(sec) {
+    if (!song || !song.pitch) return null;
+    const hz = song.pitch[Math.round(sec * 1000 / GRID_MS)];
+    return hz ? hzToMidi(hz) : null;
+  }
+
+  function songMode() {
+    return !!(song && song.pitch && tracks.tab.active && tracks.tab.song === song);
+  }
+
+  // ---------- frame loop ----------
+
+  // Frames come from the pop-out when it's open: it stays visible even when
+  // this tab is hidden, and a hidden tab gets no animation frames at all.
+  function schedule() {
+    rafWin = pipWin || window;
+    raf = rafWin.requestAnimationFrame(tick);
+  }
+  function startLoop() { if (!raf) schedule(); }
+  function stopLoop() {
+    if (raf) rafWin.cancelAnimationFrame(raf);
+    raf = 0;
+  }
+  function restartLoopIfRunning() {
+    if (raf) { stopLoop(); schedule(); }
+  }
+
+  function tick() {
+    // each window has its own time origin, so always read this page's clock
+    const now = performance.now();
+    schedule();
+    step(now);
+  }
+
+  function step(now) {
+    for (const t of trackList) if (t.active) render(t, detect(t, now), now);
+
+    // what each source is sounding this frame, for the shape score and recording
+    const sample = {
+      t: now,
+      tab: tracks.tab.active && tracks.tab.lastPitchAt === now ? tracks.tab.curMidi : null,
+      mic: tracks.mic.active && tracks.mic.lastPitchAt === now ? tracks.mic.curMidi : null,
+    };
+    history.push(sample);
+    while (history.length && now - history[0].t > LIVE_SECONDS * 1000) history.shift();
+    // counted every fifth frame, which is plenty for a key and close to the 20 ms grid
+    if (sample.tab !== null && Math.round(now / (1000 / 60)) % 5 === 0) trackKeyHist[((Math.round(sample.tab) % 12) + 12) % 12]++;
+    if (rec) {
+      rec.samples.push(sample);
+      const secs = (now - rec.samples[0].t) / 1000;
+      const label = "Stop " + fmtTime(secs);
+      if (ui.recBtn.textContent !== label) {
+        ui.recBtn.textContent = label;
+        ui.hudRec.textContent = "Recording " + fmtTime(secs);
+      }
+    }
+
+    updateMatch(now);
+    if (song) updateFileBar();
+    if (isFull()) updateHud(now);
+    drawTrail(now);
+    if (rec && rec.video) drawVideoFrame(rec.video, now);
+  }
+
+  // ---------- readouts ----------
+
+  function setStatus(text, kind) {
+    ui.status.textContent = text;
+    ui.status.className = kind || "";
+  }
+
+  function refresh() {
+    const { tab, mic } = tracks;
+    const both = tab.active && mic.active;
+    ui.readouts.classList.toggle("both", both);
+    tab.card.hidden = !tab.active && mic.active;
+    mic.card.hidden = !mic.active;
+    ui.hudTab.hidden = !tab.active;
+    ui.hudMic.hidden = !mic.active;
+
+    const capturing = tab.active && !!tab.stream;
+    ui.tabBtn.textContent = capturing ? "Stop capture" : "Tab or screen";
+    ui.tabBtn.className = capturing ? "on" : !tab.active && !song ? "primary" : "";
+    ui.fileBtn.textContent = song ? "Open another file" : "Open file";
+    ui.fileBtn.className = tab.song ? "on" : "";
+    ui.tone.textContent = tab.osc ? "Stop tone" : "Test tone";
+    ui.tone.className = tab.osc ? "on" : "";
+    ui.micBtn.textContent = mic.active ? "Stop mic" : "Use mic";
+    ui.micBtn.className = mic.active ? "on" : "";
+
+    const parts = [];
+    if (tab.active) parts.push(tab.osc ? "the test tone" : tab.song ? tab.song.name + (tab.song.playing ? "" : " (paused)") : "tab audio");
+    if (mic.active) parts.push("your mic");
+    if (parts.length) setStatus("Listening to " + parts.join(" and "), "live");
+    else if (!ui.status.classList.contains("err")) setStatus("Not listening");
+
+    if (!both) {
+      matchLog.length = 0;
+      liveShape = null;
+      ui.matchPct.textContent = ui.matchShape.textContent = "";
+    }
+  }
+
+  function resetTrack(track) {
+    Object.assign(track, newPitchState());
+    track.lastMidi = null;
+    track.curMidi = null;
+    const el = track.el;
+    track.card.classList.add("idle");
+    el.note.textContent = "--";
+    el.cents.innerHTML = el.freq.innerHTML = el.clarity.innerHTML = "&nbsp;";
+    el.needle.style.left = "50%";
+    el.needle.className = "needle";
+  }
+
+  function render(track, result, now) {
+    const el = track.el;
+    if (result) {
+      const hz = result.hz;
+      const midiF = hzToMidi(hz);
+      const midi = Math.round(midiF);
+      const cents = (midiF - midi) * 100;
+
+      // ease the needle but snap when the note changes
+      if (midi !== track.lastMidi) track.shownCents = cents;
+      else track.shownCents += (cents - track.shownCents) * 0.35;
+      track.lastMidi = midi;
+      track.curMidi = midiF;
+
+      const name = noteName(midi);
+      el.note.innerHTML = name[0] + (name.length > 1 ? "<sup>#</sup>" : "") + "<sub>" + octaveOf(midi) + "</sub>";
+
+      const c = Math.round(track.shownCents);
+      const ok = Math.abs(track.shownCents) <= IN_TUNE_CENTS;
+      el.cents.textContent = centsText(c);
+      el.cents.className = "cents" + (ok ? " ok" : "");
+      el.needle.className = "needle" + (ok ? " ok" : "");
+      el.needle.style.left = (50 + Math.max(-50, Math.min(50, track.shownCents))) + "%";
+      el.freq.textContent = hz.toFixed(hz < 100 ? 2 : 1) + " Hz";
+      el.clarity.textContent = "clarity " + Math.round(result.clarity * 100) + "%";
+      track.card.classList.remove("idle");
+
+      track.trail.push({ t: now, midi: midiF });
+    } else if (now - track.lastPitchAt > IDLE_MS) {
+      // keep the last note on screen, greyed out
+      track.card.classList.add("idle");
+    }
+  }
+
+  function centsText(c) {
+    return (c > 0 ? "+" : c < 0 ? "-" : "\u00b1") + Math.abs(c) + "\u00a2";
+  }
+
+  function updateMatch(now) {
+    const { tab, mic } = tracks;
+    if (!(tab.active && mic.active)) return;
+    const live = now - tab.lastPitchAt < 200 && now - mic.lastPitchAt < 200;
+    if (live) {
+      // Compare with where the track was one delay ago (the delay the shape score
+      // measured), so being a little behind on a note change isn't counted as wrong.
+      let ref = tab.curMidi;
+      if (liveShape && liveShape.lagMs) {
+        for (let i = history.length - 1; i >= 0; i--) {
+          const h = history[i];
+          if (h.t <= now - liveShape.lagMs && h.tab !== null) { if (now - liveShape.lagMs - h.t < 100) ref = h.tab; break; }
+        }
+      }
+      const diff = mic.curMidi - ref;                  // semitones
+      const oct = Math.round(diff / 12);
+      const cents = (diff - 12 * oct) * 100;           // ignoring whole octaves
+      const ok = Math.abs(cents) <= MATCH_CENTS;
+      let text;
+      if (ok) text = "On the note";
+      else if (Math.abs(cents) < 100) text = Math.round(Math.abs(cents)) + "\u00a2 " + (cents > 0 ? "sharp" : "flat");
+      else text = (Math.abs(cents) / 100).toFixed(1) + " semitones " + (cents > 0 ? "sharp" : "flat");
+      if (oct) text += ", " + (Math.abs(oct) === 1 ? "an octave" : Math.abs(oct) + " octaves") + (oct < 0 ? " below" : " above");
+      ui.matchVal.textContent = text;
+      ui.matchVal.className = "mval" + (ok ? " ok" : "");
+      ui.match.classList.remove("idle");
+      matchLog.push({ t: now, ok });
+    } else {
+      ui.match.classList.add("idle");
+      if (now - Math.max(tab.lastPitchAt, mic.lastPitchAt) > 1500) ui.matchVal.textContent = "Waiting for both";
+    }
+    while (matchLog.length && now - matchLog[0].t > MATCH_WINDOW_MS) matchLog.shift();
+    if (matchLog.length > 20) {
+      const pct = Math.round(100 * matchLog.filter((m) => m.ok).length / matchLog.length);
+      ui.matchPct.textContent = pct + "% on the note, last 10 s";
+    }
+    // the shape score needs a few seconds of both lines, so it updates four times a second
+    if (now - lastShapeAt > 250) {
+      lastShapeAt = now;
+      const cmp = comparePair(toGrid(history));
+      liveShape = cmp && cmp.shapePct !== null ? cmp : null;
+      ui.matchShape.textContent = liveShape
+        ? "shape " + liveShape.shapePct + "%" + (liveShape.lagMs >= 60 ? ", " + liveShape.lagMs + " ms behind" : "")
+        : "";
+    }
+  }
+
+  function mode(arr) {
+    const counts = new Map();
+    let best = 0, bestN = 0;
+    for (const v of arr) {
+      const n = (counts.get(v) || 0) + 1;
+      counts.set(v, n);
+      if (n > bestN) { best = v; bestN = n; }
+    }
+    return best;
+  }
+
+  function updateHud(now) {
+    for (const [t, box] of [[tracks.tab, ui.hudTab], [tracks.mic, ui.hudMic]]) {
+      if (!t.active) continue;
+      const on = t.curMidi !== null && now - t.lastPitchAt < IDLE_MS;
+      const n = box.querySelector(".hnote"), c = box.querySelector(".hcents");
+      const name = t.curMidi === null ? "--" : fullName(t.curMidi);
+      if (n.textContent !== name) n.textContent = name;
+      c.textContent = on ? centsText(Math.round(t.shownCents)) : "";
+      c.className = "hcents" + (on && Math.abs(t.shownCents) <= IN_TUNE_CENTS ? " ok" : "");
+      box.style.opacity = on ? 1 : 0.4;
+    }
+    const both = tracks.tab.active && tracks.mic.active;
+    ui.hudMatch.textContent = both ? ui.matchVal.textContent + (ui.matchShape.textContent ? ", " + ui.matchShape.textContent : "") : "";
+    ui.hudMatch.className = "hmatch" + (both && ui.matchVal.classList.contains("ok") ? " ok" : "");
+    if (!rec) ui.hudRec.textContent = "";
+  }
+
+  // ---------- comparing two pitch lines ----------
+
+  // Resample frame-by-frame samples onto an even 20 ms grid, so the maths
+  // doesn't depend on the frame rate. A gap with no frame counts as silence.
+  function toGrid(samples) {
+    if (samples.length < 2) return null;
+    const t0 = samples[0].t, t1 = samples[samples.length - 1].t;
+    const n = Math.floor((t1 - t0) / GRID_MS) + 1;
+    const tab = new Array(n).fill(null), mic = new Array(n).fill(null);
+    let j = 0;
+    for (let g = 0; g < n; g++) {
+      const tg = t0 + g * GRID_MS;
+      while (j + 1 < samples.length && samples[j + 1].t <= tg) j++;
+      const s = samples[j];
+      if (tg - s.t <= 60) { tab[g] = s.tab; mic[g] = s.mic; }
+    }
+    return { tab, mic, n };
+  }
+
+  function fold(d) {
+    const oct = Math.round(d / 12);
+    return { oct, cents: (d - 12 * oct) * 100 };
+  }
+
+  // How far behind the track your line sits: try each delay up to MAX_LAG_MS
+  // and keep the one where your notes line up with the track's best.
+  function bestLag(tab, mic) {
+    let best = 0, bestScore = Infinity;
+    for (let k = 0; k <= MAX_LAG_MS / GRID_MS; k++) {
+      let sum = 0, n = 0;
+      for (let g = k; g < mic.length; g++) {
+        const m = mic[g], a = tab[g - k];
+        if (m === null || a === null) continue;
+        sum += Math.min(Math.abs(fold(m - a).cents), 300);
+        n++;
+      }
+      if (n < 25) continue;
+      const score = sum / n;
+      // only move to a longer delay if it is clearly better
+      if (score < bestScore - 2) { bestScore = score; best = k; }
+    }
+    return best;
+  }
+
+  function comparePair(G) {
+    if (!G) return null;
+    const k = bestLag(G.tab, G.mic);
+    const pairs = [];
+    for (let g = k; g < G.n; g++) {
+      const m = G.mic[g], a = G.tab[g - k];
+      if (m === null || a === null) continue;
+      const f = fold(m - a);
+      pairs.push({ g, d: m - a, oct: f.oct, cents: f.cents });
+    }
+    if (pairs.length < 25) return null;
+
+    // Shape: take away the slowly changing gap between the lines (key, octave,
+    // a steady sharp or flat lean) and see how often what's left stays within
+    // half a semitone. That leaves only the rises, falls, slides and wobbles.
+    const HALF = 25;   // +-0.5 s
+    let shapeOk = 0;
+    let lo = 0;
+    for (let i = 0; i < pairs.length; i++) {
+      while (pairs[lo].g < pairs[i].g - HALF) lo++;
+      let hi = i;
+      while (hi + 1 < pairs.length && pairs[hi + 1].g <= pairs[i].g + HALF) hi++;
+      const local = median(pairs.slice(lo, hi + 1).map((p) => p.d));
+      if (Math.abs(pairs[i].d - local) < 0.5) shapeOk++;
+    }
+
+    // Moves: each time the track steps or slides by a semitone or more,
+    // did you go the same way by a similar amount? Your timing wobbles around
+    // the average delay, so the move may land up to 100 ms either side of it.
+    const S = 8;      // 160 ms
+    const SLACK = 5;  // 100 ms
+    let moves = 0, followed = 0;
+    for (let g = k; g + S < G.n; g++) {
+      const a = G.tab[g - k], a2 = G.tab[g - k + S];
+      if (a === null || a2 === null) continue;
+      const da = a2 - a;
+      // under a semitone isn't a move; 11 or more in 160 ms is a detector glitch
+      if (Math.abs(da) < 1 || Math.abs(da) >= 11) continue;
+      let seen = false, hit = false;
+      for (let j = -SLACK; j <= SLACK && !hit; j++) {
+        const m = G.mic[g + j], m2 = G.mic[g + j + S];
+        if (m === null || m2 === null || m === undefined || m2 === undefined) continue;
+        seen = true;
+        const dm = m2 - m;
+        hit = Math.sign(dm) === Math.sign(da) && Math.abs(dm) >= 0.5 * Math.abs(da) && Math.abs(dm) <= 2 * Math.abs(da) + 1;
+      }
+      if (!seen) continue;   // you weren't singing there, so it doesn't count either way
+      moves++;
+      if (hit) followed++;
+      g += S;   // count each move once
+    }
+
+    return {
+      lagSteps: k,
+      lagMs: k * GRID_MS,
+      pairs,
+      shapePct: Math.round(100 * shapeOk / pairs.length),
+      moves, followed,
+    };
+  }
+
+  // ---------- key finding ----------
+
+  const KK_MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+  const KK_MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+  // minor allows the raised 7th too, since sung minor melodies use it all the time
+  const SCALE = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10, 11] };
+
+  function pcHistogram(notes) {
+    const h = new Array(12).fill(0);
+    for (const m of notes) h[((Math.round(m) % 12) + 12) % 12]++;
+    return h;
+  }
+
+  function estimateKey(hist) {
+    const total = hist.reduce((a, b) => a + b, 0);
+    if (total < 100) return null;   // too little to say
+    const corr = (x, y) => {
+      const mx = x.reduce((a, b) => a + b) / 12, my = y.reduce((a, b) => a + b) / 12;
+      let sxy = 0, sxx = 0, syy = 0;
+      for (let i = 0; i < 12; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
+      return sxy / Math.sqrt(sxx * syy || 1);
+    };
+    // First, which keys hold the most of the notes? (Natural minor here, so a
+    // minor key and its relative major tie.) Then the Krumhansl-Kessler profile,
+    // which weighs the tonic and fifth, picks between the keys that tie.
+    const NATURAL = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+    const keys = [];
+    for (let tonic = 0; tonic < 12; tonic++) {
+      for (const [modeName, prof] of [["major", KK_MAJOR], ["minor", KK_MINOR]]) {
+        const fit = NATURAL[modeName].reduce((a, i) => a + hist[(tonic + i) % 12], 0) / total;
+        const r = corr(hist, hist.map((_, pc) => prof[(pc - tonic + 12) % 12]));
+        keys.push({ tonic, mode: modeName, fit, r });
+      }
+    }
+    const top = Math.max(...keys.map((k) => k.fit));
+    const best = keys.filter((k) => k.fit >= top - 0.02).sort((a, b) => b.r - a.r)[0];
+    best.name = NOTE_NAMES[best.tonic] + " " + best.mode;
+    return best;
+  }
+
+  function inKey(midi, key) {
+    const pc = ((Math.round(midi) % 12) + 12) % 12;
+    return SCALE[key.mode].includes((pc - key.tonic + 12) % 12);
+  }
+
+  // ---------- recording and reports ----------
+
+  function startRec() {
+    if (!trackList.some((t) => t.active)) {
+      setStatus("Start a track or the mic first, then record.", "err");
+      return;
+    }
+    rec = { startedAt: new Date(), samples: [] };
+    if (ui.vidSel.value !== "off") startVideo(rec, ui.vidSel.value === "sound");
+    ui.recBtn.classList.add("recording");
+    ui.recBtn.textContent = "Stop 0:00";
+    ui.hudRec.textContent = "Recording 0:00";
+    if (song && tracks.tab.song === song && !song.playing) playSong();   // a song take starts the song
+  }
+
+  function stopRec() {
+    if (!rec) return;
+    const r = rec;
+    rec = null;
+    ui.recBtn.classList.remove("recording");
+    ui.recBtn.textContent = "Record";
+    ui.hudRec.textContent = "";
+    const video = r.video ? { done: stopVideo(r.video), type: r.video.type } : null;
+    const G = toGrid(r.samples);
+    const take = G && analyseGrid(G, { startedAt: r.startedAt, keyOverride: tracks.tab.song && tracks.tab.song.key });
+    if (!take) {
+      setStatus("That take was too short to score.", "err");
+      return;
+    }
+    renderTake(take, video);
+    return take;
+  }
+
+  // Builds the report for a pitch grid: a recorded take, or a whole song file.
+  function analyseGrid(G, opts) {
+    if (!G || G.n < 50) return null;   // under a second
+    const secs = G.n * GRID_MS / 1000;
+    const tabNotes = G.tab.filter((v) => v !== null);
+    const micNotes = G.mic.filter((v) => v !== null);
+    const take = {
+      n: opts.song ? 0 : ++takeCount,
+      title: opts.title || null,
+      song: opts.song || null,
+      startedAt: opts.startedAt, secs, G,
+      tabSecs: tabNotes.length * GRID_MS / 1000,
+      micSecs: micNotes.length * GRID_MS / 1000,
+      hasTab: tabNotes.length > 25, hasMic: micNotes.length > 25,
+      tiles: [], sentences: [],
+    };
+
+    // The key comes from the track when there is one, otherwise from your singing.
+    // A song file's key comes from the whole file; tab audio uses everything heard
+    // since it started, which is steadier than the take alone.
+    const takeHist = pcHistogram(take.hasTab ? tabNotes : micNotes);
+    const sessionTotal = trackKeyHist.reduce((a, b) => a + b, 0);
+    const key = opts.keyOverride || estimateKey(take.hasTab && !opts.song && sessionTotal >= 100 ? trackKeyHist : takeHist);
+    take.key = key;
+    const range = (notes) => fullName(percentile(notes, 0.05)) + " to " + fullName(percentile(notes, 0.95));
+    const lean = (bias) => Math.abs(bias) >= 5 ? ", leaning " + Math.round(Math.abs(bias)) + "\u00a2 " + (bias > 0 ? "sharp" : "flat") : "";
+
+    let cmp = null;
+    if (take.hasTab && take.hasMic) cmp = comparePair(G);
+    take.cmp = cmp;
+
+    if (cmp) {
+      const P = cmp.pairs;
+      const same = P.filter((p) => Math.abs(p.cents) < 50);
+      const samePct = Math.round(100 * same.length / P.length);
+      const close = Math.round(100 * P.filter((p) => Math.abs(p.cents) <= MATCH_CENTS).length / P.length);
+      const bias = same.length ? same.reduce((a, p) => a + p.cents, 0) / same.length : 0;
+      const meanAbs = same.length ? same.reduce((a, p) => a + Math.abs(p.cents), 0) / same.length : 0;
+      take.octave = mode(P.map((p) => p.oct));
+
+      const micIn = key ? Math.round(100 * micNotes.filter((m) => inKey(m, key)).length / micNotes.length) : null;
+      const tabIn = key ? Math.round(100 * tabNotes.filter((m) => inKey(m, key)).length / tabNotes.length) : null;
+      const timingOk = samePct >= 40;   // below that, the delay estimate is guesswork
+      const movePct = cmp.moves >= 5 ? Math.round(100 * cmp.followed / cmp.moves) : null;
+      const shape = movePct === null ? cmp.shapePct : Math.round((cmp.shapePct + movePct) / 2);
+
+      // the 3-second stretch where you matched the track least
+      let worst = null;
+      for (let s = 0; s + 150 <= G.n; s += 25) {
+        const inWin = P.filter((p) => p.g >= s && p.g < s + 150);
+        if (inWin.length < 40) continue;
+        const r = inWin.filter((p) => Math.abs(p.cents) < 50).length / inWin.length;
+        if (!worst || r < worst.r) worst = { r, from: s * GRID_MS / 1000, to: (s + 150) * GRID_MS / 1000 };
+      }
+
+      take.tiles.push(
+        tile("Same notes", samePct + "%", grade(samePct, 75, 50), "of the time you were both sounding. " + close + "% within " + MATCH_CENTS + "\u00a2"),
+        tile("Tuning", Math.round(meanAbs) + "\u00a2", grade(100 - meanAbs, 85, 70), "average distance on matching notes" + (lean(bias) || ", no lean either way")),
+        tile("On key", micIn === null ? "--" : micIn + "%", micIn === null ? "" : grade(micIn, 90, 75), key ? "of your notes fit " + key.name + ", the track's key. The track itself: " + tabIn + "%" : "not enough of the track to tell its key"),
+        tile("Shape", shape + "%", grade(shape, 75, 55), movePct === null ? "your line kept to the track's contour" : "followed " + cmp.followed + " of " + cmp.moves + " melody moves"),
+        timingOk
+          ? tile("Timing", cmp.lagMs + " ms", grade(400 - cmp.lagMs, 250, 150), "behind the track, including any headphone delay")
+          : tile("Timing", "--", "", "too few matching notes to measure"),
+        tile("Singing", fmtTime(take.micSecs), "", "while the track sounded for " + fmtTime(take.tabSecs) + ". Your range " + range(micNotes)),
+      );
+
+      const S = take.sentences;
+      if (take.octave) S.push("You sang " + (Math.abs(take.octave) === 1 ? "an octave" : Math.abs(take.octave) + " octaves") + (take.octave < 0 ? " below" : " above") + " the track, which is fine. Notes are compared ignoring the octave, and on the chart below your line is moved to sit on the track's.");
+      if (samePct >= 80) S.push("You were on the track's notes for most of the take (" + samePct + "%).");
+      else if (samePct >= 55) S.push("You matched the track's notes " + samePct + "% of the time.");
+      else S.push("You were on a different note from the track for much of the take, with only " + samePct + "% matching.");
+      if (same.length > 25) {
+        if (Math.abs(bias) >= 10) S.push("On matching notes you ran about " + Math.round(Math.abs(bias)) + "\u00a2 " + (bias > 0 ? "sharp, so aim a touch lower." : "flat, so aim a touch higher."));
+        else S.push("Your tuning on matching notes was centred, " + Math.round(meanAbs) + "\u00a2 off on average.");
+      }
+      if (key && micIn !== null) {
+        if (micIn >= 90) S.push("Nearly all your notes fit " + key.name + ".");
+        else {
+          const outside = pcHistogram(micNotes.filter((m) => !inKey(m, key)));
+          const top = outside.map((c, pc) => [c, NOTE_NAMES[pc]]).sort((a, b) => b[0] - a[0]).filter((x) => x[0] > 0).slice(0, 2).map((x) => x[1]);
+          S.push((100 - micIn) + "% of your singing landed outside " + key.name + (top.length ? ", mostly on " + top.join(" and ") : "") + ".");
+        }
+      }
+      if (shape >= 75) S.push("Your line rose and fell with the singer's.");
+      else S.push("Your line didn't always follow the singer's rises and falls" + (movePct !== null ? ", catching " + cmp.followed + " of " + cmp.moves + " note changes" : "") + ".");
+      if (timingOk && cmp.lagMs >= 150) S.push("You were about " + cmp.lagMs + " ms behind the track on note changes. Some of that can be Bluetooth headphone delay.");
+      if (worst && worst.r < 0.6) S.push("Your weakest stretch was " + fmtTime(worst.from) + " to " + fmtTime(worst.to) + ".");
+    } else if (take.hasMic) {
+      // just you: judge against the key you sang in and the centre of each note
+      const micIn = key ? Math.round(100 * micNotes.filter((m) => inKey(m, key)).length / micNotes.length) : null;
+      const held = heldNotes(G.mic);
+      take.tiles.push(
+        tile("Singing", fmtTime(take.micSecs), "", "of a " + fmtTime(secs) + " take"),
+        tile("On key", micIn === null ? "--" : micIn + "%", micIn === null ? "" : grade(micIn, 90, 75), key ? "of your notes fit " + key.name + ", the key your singing suggests" : "sing a bit longer to find a key"),
+        tile("Held notes", held ? Math.round(held.meanAbs) + "\u00a2" : "--", held ? grade(100 - held.meanAbs, 85, 70) : "", held ? "from the centre of the note" + lean(held.bias) + " across " + held.count + " held notes" : "no notes held for a third of a second"),
+        tile("Range", range(micNotes), "", "lowest to highest, ignoring stray blips"),
+      );
+      const S = take.sentences;
+      S.push("Only the mic was on, so this take is scored against the key you sang in and the centre of each note.");
+      if (held) {
+        if (Math.abs(held.bias) >= 10) S.push("Held notes leaned about " + Math.round(Math.abs(held.bias)) + "\u00a2 " + (held.bias > 0 ? "sharp." : "flat."));
+        else S.push("Held notes sat " + Math.round(held.meanAbs) + "\u00a2 from centre on average.");
+      }
+      if (key && micIn !== null && micIn < 90) S.push((100 - micIn) + "% of your singing fell outside " + key.name + ".");
+    } else if (take.hasTab) {
+      // a track on its own: a recorded tab take, or a whole song file
+      const tabIn = key ? Math.round(100 * tabNotes.filter((m) => inKey(m, key)).length / tabNotes.length) : null;
+      const held = heldNotes(G.tab);
+      take.tiles.push(
+        take.song
+          ? tile("Length", fmtTime(secs), "", "with a clear pitch for " + fmtTime(take.tabSecs))
+          : tile("Track sounding", fmtTime(take.tabSecs), "", "of a " + fmtTime(secs) + " take"),
+        tile("Key", key ? key.name : "--", "", key ? tabIn + "% of the notes fit it" : "too few notes to tell"),
+        tile("Range", range(tabNotes), "", "lowest to highest, ignoring stray blips"),
+        tile("Held notes", held ? Math.round(held.meanAbs) + "\u00a2" : "--", held ? grade(100 - held.meanAbs, 85, 70) : "", held ? "the singer's distance from the centre of the note" + lean(held.bias) + ", over " + held.count + " held notes" : "no notes held for a third of a second"),
+      );
+      const S = take.sentences;
+      if (take.song) {
+        S.push("This is the pitch line of the whole file. Click the chart to jump to a spot, then turn on your mic and press Play or Record to sing along.");
+        if (held) S.push("The singer's held notes sit " + Math.round(held.meanAbs) + "\u00a2 from the centre of the note on average" + (Math.abs(held.bias) >= 10 ? ", a little " + (held.bias > 0 ? "sharp." : "flat.") : "."));
+        if (key && tabIn < 80) S.push("Only " + tabIn + "% of the notes fit " + key.name + ", so the song may change key or the detector may be picking up other parts.");
+      } else {
+        S.push("Only the track was on, so there's nothing of yours to compare. Turn on the mic and record again to get scored.");
+      }
+    } else {
+      take.sentences.push("Nothing with a clear pitch came through.");
+    }
+    return take;
+  }
+
+  function heldNotes(series) {
+    // runs of 300 ms or more on one note, skipping the first 60 ms of each
+    const cents = [];
+    let count = 0, start = 0;
+    for (let g = 1; g <= series.length; g++) {
+      const prev = series[g - 1], cur = g < series.length ? series[g] : null;
+      if (cur !== null && prev !== null && Math.round(cur) === Math.round(prev)) continue;
+      const run = series.slice(start, g).filter((v) => v !== null);
+      if (run.length >= 15 && run.every((v) => Math.round(v) === Math.round(run[0]))) {
+        count++;
+        for (const v of run.slice(3)) cents.push((v - Math.round(v)) * 100);
+      }
+      start = g;
+    }
+    if (!count) return null;
+    return {
+      count,
+      bias: cents.reduce((a, b) => a + b, 0) / cents.length,
+      meanAbs: cents.reduce((a, b) => a + Math.abs(b), 0) / cents.length,
+    };
+  }
+
+  function grade(v, good, mid) {
+    return v >= good ? "good" : v >= mid ? "mid" : "low";
+  }
+
+  function tile(label, value, cls, sub) {
+    return { label, value, cls, sub };
+  }
+
+  function renderTake(take, video) {
+    const el = document.createElement("article");
+    el.className = "take";
+    const what = take.song ? "whole file" : take.hasTab && take.hasMic ? "track + mic" : take.hasMic ? "mic only" : "track only";
+    const clock = take.startedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const title = take.title ? escapeHtml(take.title) : "Take " + take.n;
+    el.innerHTML =
+      '<header><h2 title="' + title + '">' + title + '</h2><span class="meta">' + fmtTime(take.secs) + " \u00b7 " + what + " \u00b7 " + clock + '</span><button>Remove</button></header>' +
+      '<div class="tiles">' + take.tiles.map((t) =>
+        '<div class="tile"><div class="tl">' + t.label + '</div><div class="tv ' + t.cls + '">' + t.value + '</div><div class="ts">' + t.sub + "</div></div>").join("") + "</div>" +
+      '<div class="chart"><canvas></canvas><div class="playhead"></div></div>' +
+      '<div class="legend">' +
+        (take.hasTab ? '<span><i class="dot" style="--src:' + tracks.tab.color + '"></i>' + (take.song ? "The song" : "Track") + "</span>" : "") +
+        (take.hasMic ? '<span><i class="dot" style="--src:' + tracks.mic.color + '"></i>You' + (take.octave ? ", moved " + (take.octave < 0 ? "up" : "down") + " " + (Math.abs(take.octave) === 1 ? "an octave" : Math.abs(take.octave) + " octaves") + " to overlap" : "") + (take.cmp && take.cmp.lagMs ? ", shifted " + take.cmp.lagMs + " ms earlier" : "") + "</span>" : "") +
+        (take.cmp ? '<span><i class="offk"></i>Off the track\'s note</span>' : "") +
+        (take.song ? "<span>Click the chart to jump there</span>" : "") +
+      "</div>" +
+      '<p class="insights">' + take.sentences.join(" ") + "</p>" +
+      (video ? '<div class="vid"><span class="vwait">Finishing the video</span></div>' : "");
+    let url = null;
+    el.querySelector("header button").addEventListener("click", () => {
+      if (url) URL.revokeObjectURL(url);
+      if (take.song) take.song.reportEl = null;
+      el.remove();
+    });
+    // a song's report sits above the takes; takes go newest first under it
+    const songReport = song && song.reportEl && song.reportEl.isConnected ? song.reportEl : null;
+    if (take.song || !songReport) ui.takes.prepend(el);
+    else songReport.after(el);
+    const canvas = el.querySelector("canvas");
+    const geom = drawTakeChart(canvas, take);
+    if (take.song) {
+      take.song.reportGeom = geom;
+      const chart = el.querySelector(".chart");
+      chart.classList.add("seekable");
+      canvas.addEventListener("click", (e) => {
+        if (song !== take.song) return;
+        const r = canvas.getBoundingClientRect();
+        const f = (e.clientX - r.left - geom.left) / (r.width - geom.left - geom.right);
+        seekSong(Math.max(0, Math.min(1, f)) * take.secs);
+        if (!song.playing) updateFileBar();
+      });
+    }
+    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+    if (video) {
+      video.done.then((blob) => {
+        if (!el.isConnected) return;
+        const box = el.querySelector(".vid");
+        if (!blob.size) {
+          box.innerHTML = '<span class="vwait">The video came out empty, so there is nothing to download.</span>';
+          return;
+        }
+        url = URL.createObjectURL(blob);
+        const mp4 = video.type.startsWith("video/mp4");
+        const d = take.startedAt;
+        const stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") +
+          "-" + String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0");
+        const file = "tab-pitch-take-" + take.n + "-" + stamp + (mp4 ? ".mp4" : ".webm");
+        const mb = (blob.size / 1048576).toFixed(1);
+        box.innerHTML =
+          '<video controls preload="metadata"></video>' +
+          '<div class="vrow"><a class="dl"></a><span class="vwait"></span></div>';
+        box.querySelector("video").src = url;
+        const a = box.querySelector("a");
+        a.href = url;
+        a.download = file;
+        a.textContent = mp4 ? "Download MP4" : "Download video (WebM)";
+        box.querySelector(".vrow .vwait").textContent = mb + " MB" + (mp4 ? "" : ". This browser can't make MP4, so it saved WebM instead.");
+      });
+    }
+    return el;
+  }
+
+  function drawTakeChart(cv, take) {
+    const left = 34, right = 6;
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const { G } = take;
+    const lag = take.cmp ? take.cmp.lagSteps : 0;
+    // In the report (and only here) your line is lined up with the track in
+    // time and octave, so the two shapes can be compared directly.
+    const shift = take.octave ? -12 * take.octave : 0;
+    const micAt = (i) => { const v = G.mic[i + lag]; return v === null || v === undefined ? null : v + shift; };
+
+    const all = [];
+    for (let i = 0; i < G.n; i++) {
+      if (G.tab[i] !== null) all.push(G.tab[i]);
+      const m = micAt(i);
+      if (m !== null) all.push(m);
+    }
+    if (!all.length) return { left, right };
+    const lo = Math.floor(percentile(all, 0.01)) - 2, hi = Math.ceil(percentile(all, 0.99)) + 2;
+    const xOf = (i) => left + (i / (G.n - 1)) * (w - left - right);
+    const yOf = (m) => 6 + (hi - m) / (hi - lo) * (h - 22);
+
+    // red bands where you were off the track's note for most of half a second
+    if (take.cmp) {
+      for (let s = 0; s < G.n; s += 25) {
+        let n = 0, off = 0;
+        for (let i = s; i < Math.min(G.n, s + 25); i++) {
+          const a = G.tab[i], m = G.mic[i + lag];
+          if (a === null || m === null || m === undefined) continue;
+          n++;
+          if (Math.abs(fold(m - a).cents) >= 50) off++;
+        }
+        if (n >= 8 && off / n > 0.5) {
+          g.fillStyle = "rgba(231, 115, 95, 0.22)";
+          g.fillRect(xOf(s), 0, xOf(Math.min(G.n - 1, s + 25)) - xOf(s), h - 16);
+        }
+      }
+    }
+    // note rows
+    g.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    g.textBaseline = "middle";
+    for (let m = Math.ceil(lo); m <= hi; m++) {
+      const pc = ((m % 12) + 12) % 12;
+      if (pc !== 0 && pc !== 7) continue;   // C and G rows
+      g.fillStyle = pc === 0 ? "#34363b" : "#25272b";
+      g.fillRect(left, Math.round(yOf(m)), w - left, 1);
+      g.fillStyle = pc === 0 ? "#8d8a84" : "#5c5954";
+      g.fillText(noteName(m) + octaveOf(m), 2, yOf(m));
+    }
+    // time marks
+    g.fillStyle = "#5c5954";
+    const every = take.secs > 240 ? 60 : take.secs > 120 ? 30 : take.secs > 40 ? 10 : 5;
+    for (let s = 0; s <= take.secs; s += every) {
+      const x = xOf(s * 1000 / GRID_MS);
+      if (x + 26 < w) g.fillText(fmtTime(s), x - 8, h - 7);
+    }
+    // the two lines
+    const line = (get, color) => {
+      g.strokeStyle = color;
+      g.lineWidth = take.secs > 60 ? 1.2 : 1.6;
+      g.lineJoin = g.lineCap = "round";
+      g.beginPath();
+      let prev = null;
+      for (let i = 0; i < G.n; i++) {
+        const v = get(i);
+        if (v === null) { prev = null; continue; }
+        if (prev !== null && Math.abs(prev - v) < 1) g.lineTo(xOf(i), yOf(v));
+        else g.moveTo(xOf(i), yOf(v));
+        prev = v;
+      }
+      g.stroke();
+    };
+    if (take.hasTab) line((i) => G.tab[i], tracks.tab.color);
+    if (take.hasMic) line(micAt, tracks.mic.color);
+    return { left, right };
+  }
+
+  // ---------- video of a take ----------
+  // While recording, each frame of the graph and readouts is also drawn on a
+  // hidden 1280x720 canvas. The browser encodes that canvas, plus the track and
+  // mic sound if wanted, into a video file.
+
+  const VIDEO_KEY = "tabPitch.video";
+  const VW = 1280, VH = 720, VBAR = 104;
+
+  function pickVideoType() {
+    if (!window.MediaRecorder) return null;
+    // MP4 first (Chrome and Edge 126+), WebM if the browser can't make MP4
+    const types = [
+      "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
+      "video/mp4;codecs=avc1,mp4a.40.2",
+      "video/mp4;codecs=avc1,opus",
+      "video/mp4",
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+    ];
+    return types.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+  }
+
+  function startVideo(r, withSound) {
+    const type = pickVideoType();
+    if (!type) {
+      setStatus("This browser can't record video, so only the report will be saved.", "err");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = VW;
+    canvas.height = VH;
+    const v = { canvas, g: canvas.getContext("2d"), type, chunks: [], dest: null, bus: null };
+    drawVideoFrame(v, performance.now());
+    const stream = canvas.captureStream(30);
+    if (withSound) {
+      // The track and the mic go to the recording only, not to your speakers.
+      // Added together they can go over full scale, so the mix is turned down
+      // a little and a limiter catches the peaks.
+      v.bus = ctx.createGain();
+      v.bus.gain.value = 0.7;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -3;
+      limiter.knee.value = 3;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.2;
+      v.dest = ctx.createMediaStreamDestination();
+      v.bus.connect(limiter);
+      limiter.connect(v.dest);
+      for (const t of trackList) if (t.active && t.node) t.node.connect(v.bus);
+      stream.addTrack(v.dest.stream.getAudioTracks()[0]);
+    }
+    v.stream = stream;
+    v.recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4000000, audioBitsPerSecond: 160000 });
+    v.recorder.ondataavailable = (e) => { if (e.data.size) v.chunks.push(e.data); };
+    v.done = new Promise((resolve) => {
+      v.recorder.onstop = () => {
+        v.stream.getTracks().forEach((t) => t.stop());
+        resolve(new Blob(v.chunks, { type: type.split(";")[0] }));
+      };
+    });
+    v.recorder.start(1000);
+    r.video = v;
+  }
+
+  function stopVideo(v) {
+    if (v.recorder.state !== "inactive") v.recorder.stop();
+    if (v.bus) for (const t of trackList) if (t.node) { try { t.node.disconnect(v.bus); } catch (e) { /* wasn't connected */ } }
+    return v.done;
+  }
+
+  function drawVideoFrame(v, now) {
+    const g = v.g;
+    const mono = getComputedStyle(document.body).getPropertyValue("--mono");
+    const sans = "system-ui, 'Segoe UI', sans-serif";
+    g.fillStyle = "#121315";
+    g.fillRect(0, 0, VW, VH);
+
+    // left of the top bar: name, time into the take, how you're doing
+    g.textBaseline = "alphabetic";
+    g.textAlign = "left";
+    g.fillStyle = "#ebe8e2";
+    g.font = "600 22px " + sans;
+    g.fillText("Tab Pitch", 28, 44);
+    const secs = rec && rec.samples.length ? (now - rec.samples[0].t) / 1000 : 0;
+    g.font = "16px " + mono;
+    g.fillStyle = "#8d8a84";
+    const time = fmtTime(secs);
+    g.fillText(time, 28, 78);
+    if (tracks.tab.active && tracks.mic.active) {
+      const ok = ui.matchVal.classList.contains("ok");
+      const live = !ui.match.classList.contains("idle");
+      g.font = "600 17px " + sans;
+      g.fillStyle = live ? (ok ? "#74d39a" : "#ebe8e2") : "#5c5954";
+      g.fillText(ui.matchVal.textContent + (ui.matchShape.textContent ? ", " + ui.matchShape.textContent : ""), 28 + g.measureText(time).width + 40, 78);
+    }
+
+    // right of the top bar: a readout per source
+    let x = VW - 28;
+    for (const t of [tracks.mic, tracks.tab]) {
+      if (!t.active) continue;
+      const on = t.curMidi !== null && now - t.lastPitchAt < IDLE_MS;
+      const name = t.curMidi === null ? "--" : fullName(t.curMidi);
+      g.font = "650 46px " + sans;
+      const nw = Math.max(g.measureText(name).width, 70);
+      g.font = "18px " + mono;
+      const cw = g.measureText("+00\u00a2").width;
+      x -= 18 + nw + 10 + cw;
+      g.globalAlpha = on ? 1 : 0.4;
+      g.fillStyle = "#8d8a84";
+      g.font = "13px " + sans;
+      g.fillText(t === tracks.tab ? "Track" : "You", x + 18, 26);
+      g.fillStyle = t.color;
+      g.beginPath();
+      g.arc(x + 5, 58, 5, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#ebe8e2";
+      g.font = "650 46px " + sans;
+      g.fillText(name, x + 18, 76);
+      if (on) {
+        const c = Math.round(t.shownCents);
+        g.font = "18px " + mono;
+        g.fillStyle = Math.abs(t.shownCents) <= IN_TUNE_CENTS ? "#74d39a" : "#8d8a84";
+        g.fillText(centsText(c), x + 18 + nw + 10, 76);
+      }
+      g.globalAlpha = 1;
+      x -= 40;
+    }
+    g.fillStyle = "#2a2c30";
+    g.fillRect(0, VBAR - 1, VW, 1);
+
+    // the keyboard and pitch lines fill the rest
+    g.save();
+    g.translate(0, VBAR);
+    g.beginPath();
+    g.rect(0, 0, VW, VH - VBAR);
+    g.clip();   // the keyboard draws a row past each edge, so keep it out of the top bar
+    drawGraph(g, VW, VH - VBAR, now, { full: false, keysW: 80, lineW: 3, seconds: 10 });
+    g.restore();
+  }
+
+  // ---------- graph: piano keyboard on the left, pitch lines scrolling right ----------
+
+  function drawTrail(now) {
+    const cv = ui.trail;
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    // drop points older than the widest view (full screen shows 12 s)
+    for (const t of trackList) {
+      while (t.trail.length && now - t.trail[0].t > 12000) t.trail.shift();
+    }
+    // Follow what's sounding. With a song file, look a few seconds ahead too,
+    // so the view is already there when the next phrase starts.
+    const centres = [];
+    if (songMode()) {
+      const pos = songPos(), vals = [];
+      for (let s = pos - 2; s <= pos + 4; s += 0.1) {
+        const m = songMidiAt(s);
+        if (m !== null) vals.push(m);
+      }
+      if (vals.length >= 10) centres.push(median(vals));   // a few stray blips in a gap shouldn't move the view
+    } else if (tracks.tab.trail.length) {
+      centres.push(median(tracks.tab.trail.slice(-40).map((p) => p.midi)));
+    }
+    if (tracks.mic.trail.length) centres.push(median(tracks.mic.trail.slice(-40).map((p) => p.midi)));
+    if (centres.length) {
+      const target = centres.reduce((a, b) => a + b, 0) / centres.length;
+      viewCenter += (target - viewCenter) * 0.04;
+    }
+
+    const full = isFull();
+    drawGraph(g, w, h, now, { full, keysW: full ? 86 : 66, lineW: full ? 3 : 2.5, seconds: full ? 12 : TRAIL_SECONDS });
+  }
+
+  // Draws the keyboard and pitch lines into any 2D context, at 0,0 with size w x h.
+  // Used for the page's graph and for each frame of a recorded video. Your line
+  // is always drawn where you actually sang: no octave moving here.
+  function drawGraph(g, w, h, now, { full, keysW, lineW, seconds }) {
+    let top, span;
+    if (full) {
+      // every note the detector can hear, all at once
+      top = FULL_HI + 0.5;
+      span = FULL_HI - FULL_LO + 1;
+    } else {
+      span = GRAPH_SPAN;
+      top = viewCenter + span / 2;
+    }
+    const rowH = h / span;
+    // Everything below is placed from a MIDI number: key, row and label alike.
+    const yOf = (m) => (top - m) * rowH;
+    const lo = Math.floor(top - span) - 1, hi = Math.ceil(top) + 1;
+
+    // With a song file "now" sits at PLAYHEAD across, and the song's line runs on past it.
+    const sm = songMode();
+    // what you hear lags what's been sent to the speakers (a lot, on Bluetooth),
+    // so the playhead shows the part of the song that's reaching your ears now
+    const pos = sm ? Math.max(0, songPos() - (song.playing ? ctx.outputLatency || 0 : 0)) : 0;
+    const playX = sm ? keysW + (w - keysW) * PLAYHEAD : w;
+    const pxPerSec = (playX - keysW) / seconds;
+    const xOfLive = (t) => playX - (now - t) / 1000 * pxPerSec;
+    const xOfSong = (sec) => playX + (sec - pos) * pxPerSec;
+
+    // which key each source is sounding right now
+    const lit = new Map();
+    const light = (m, color) => lit.set(m, lit.has(m) && lit.get(m) !== color ? "#74d39a" : color);   // both on one key shows green
+    if (sm) {
+      const m = songMidiAt(pos);
+      if (m !== null) light(Math.round(m), tracks.tab.color);
+    } else if (tracks.tab.curMidi !== null && now - tracks.tab.lastPitchAt < IDLE_MS) {
+      light(Math.round(tracks.tab.curMidi), tracks.tab.color);
+    }
+    if (tracks.mic.curMidi !== null && now - tracks.mic.lastPitchAt < IDLE_MS) light(Math.round(tracks.mic.curMidi), tracks.mic.color);
+
+    // rows behind the trace: darker for black keys, a stronger line under each C
+    for (let m = lo; m <= hi; m++) {
+      const y = yOf(m) - rowH / 2;
+      if (IS_BLACK[((m % 12) + 12) % 12]) {
+        g.fillStyle = "#16171a";
+        g.fillRect(keysW, y, w - keysW, rowH);
+      }
+      if (lit.has(m)) {
+        g.fillStyle = hexA(lit.get(m), 0.1);
+        g.fillRect(keysW, y, w - keysW, rowH);
+      }
+      if (noteName(m) === "C") {
+        g.fillStyle = "#3a3c41";
+        g.fillRect(keysW, Math.round(y + rowH) - 1, w - keysW, 1);
+      }
+    }
+
+    drawKeys(g, lo, hi, yOf, rowH, h, lit, keysW);
+
+    g.save();
+    g.beginPath();
+    g.rect(keysW, 0, w - keysW, h);
+    g.clip();
+    g.lineJoin = g.lineCap = "round";
+
+    if (sm) {
+      // the song's own line, read from the file: faint ahead of "now", solid behind
+      const from = Math.max(0, Math.floor((pos - seconds) * 1000 / GRID_MS));
+      const to = Math.min(song.pitch.length - 1, Math.ceil((pos + (w - playX) / pxPerSec) * 1000 / GRID_MS));
+      const path = () => {
+        g.beginPath();
+        let prev = null;
+        for (let i = from; i <= to; i++) {
+          const hz = song.pitch[i];
+          if (!hz) { prev = null; continue; }
+          const m = hzToMidi(hz), x = xOfSong(i * GRID_MS / 1000), y = yOf(m);
+          if (prev !== null && Math.abs(prev - m) < 1) g.lineTo(x, y);
+          else g.moveTo(x, y);
+          prev = m;
+        }
+      };
+      g.strokeStyle = tracks.tab.color;
+      g.lineWidth = lineW;
+      g.globalAlpha = 0.35;
+      path();
+      g.stroke();
+      g.globalAlpha = 1;
+      g.save();
+      g.beginPath();
+      g.rect(keysW, 0, playX - keysW, h);
+      g.clip();
+      path();
+      g.stroke();
+      g.restore();
+      // the playhead
+      g.fillStyle = "rgba(235, 232, 226, 0.28)";
+      g.fillRect(Math.round(playX), 0, 1.5, h);
+    }
+
+    // live lines, one colour per source
+    for (const t of trackList) {
+      if (sm && t === tracks.tab) continue;   // the song's line above already shows it
+      g.strokeStyle = g.fillStyle = t.color;
+      g.lineWidth = lineW;
+      let prev = null;
+      for (const p of t.trail) {
+        const x = xOfLive(p.t), y = yOf(p.midi);
+        // join points that are close in pitch and time; short dropouts are bridged
+        if (prev && Math.abs(prev.midi - p.midi) < 1 && p.t - prev.t < 100) {
+          g.beginPath();
+          g.moveTo(prev.x, prev.y);
+          g.lineTo(x, y);
+          g.stroke();
+        } else {
+          g.beginPath();
+          g.arc(x, y, 1.4, 0, Math.PI * 2);
+          g.fill();
+        }
+        prev = { x, y, midi: p.midi, t: p.t };
+      }
+    }
+
+    // nothing on yet: say what to do
+    if (!trackList.some((t) => t.active) && !trackList.some((t) => t.trail.length)) {
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillStyle = "#8d8a84";
+      g.font = "15px system-ui, 'Segoe UI', sans-serif";
+      const cx = keysW + (w - keysW) / 2;
+      g.fillText("Pick a track above (a tab, your screen or a file), turn on your mic, or both", cx, h / 2 - 10);
+      g.fillStyle = "#5c5954";
+      g.font = "13px system-ui, 'Segoe UI', sans-serif";
+      g.fillText("You can also drop an MP3 or MP4 anywhere on the page", cx, h / 2 + 16);
+      g.textAlign = "left";
+    }
+    g.restore();
+  }
+
+  function drawKeys(g, lo, hi, yOf, rowH, h, lit, keysW) {
+    const blackW = keysW * 0.6;
+    // white key bed
+    g.fillStyle = "#d8d4cb";
+    g.fillRect(0, 0, keysW, h);
+
+    for (let m = lo; m <= hi; m++) {
+      const pc = ((m % 12) + 12) % 12;
+      if (IS_BLACK[pc]) continue;
+      const yc = yOf(m);
+      const yTop = yc - rowH / 2, yBot = yc + rowH / 2;
+      // a white key reaches halfway into any black neighbour, like a real keyboard
+      const up = IS_BLACK[(pc + 1) % 12] ? yTop - rowH / 2 : yTop;
+      const down = IS_BLACK[(pc + 11) % 12] ? yBot + rowH / 2 : yBot;
+      if (lit.has(m)) {
+        g.fillStyle = hexA(lit.get(m), 0.85);
+        g.fillRect(0, up, keysW, down - up);
+      }
+      g.fillStyle = "#9d998f";
+      g.fillRect(0, Math.round(down) - 0.5, keysW, 1);
+    }
+    for (let m = lo; m <= hi; m++) {
+      const pc = ((m % 12) + 12) % 12;
+      if (!IS_BLACK[pc]) continue;
+      const yTop = yOf(m) - rowH / 2;
+      g.fillStyle = lit.has(m) ? lit.get(m) : "#202124";
+      g.fillRect(0, yTop + 0.5, blackW, rowH - 1);
+    }
+
+    // a name on every key, black ones included
+    const size = Math.max(7, Math.min(12, Math.floor(rowH * 0.74)));
+    g.font = "600 " + size + "px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    g.textBaseline = "middle";
+    g.textAlign = "right";
+    for (let m = lo; m <= hi; m++) {
+      const pc = ((m % 12) + 12) % 12;
+      const label = noteName(m) + octaveOf(m);
+      const y = yOf(m) + 0.5;
+      if (IS_BLACK[pc]) {
+        g.fillStyle = lit.has(m) ? "#121315" : "#bdb9b0";
+        g.fillText(label, blackW - 3, y);
+      } else {
+        g.fillStyle = lit.has(m) ? "#121315" : pc === 0 ? "#2c2a26" : "#6f6b63";
+        g.fillText(label, keysW - 4, y);
+      }
+    }
+    g.textAlign = "left";
+    g.fillStyle = "#2a2c30";
+    g.fillRect(keysW - 1, 0, 1, h);
+  }
+
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+  }
+
+  // ---------- full screen ----------
+  // The graph first fills the window, then asks the browser for real full
+  // screen. If the browser says no (some embedded browsers do), it still fills the window.
+
+  function isFull() {
+    return ui.stage.classList.contains("full");
+  }
+  function setFull(on) {
+    ui.stage.classList.toggle("full", on);
+    document.body.style.overflow = on ? "hidden" : "";
+    ui.fsBtn.textContent = on ? "Exit full screen" : "Full screen";
+    if (on && !document.fullscreenElement && ui.stage.requestFullscreen) ui.stage.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    refresh();
+    requestAnimationFrame(() => { updateHud(performance.now()); drawTrail(performance.now()); });
+  }
+  function toggleFull() {
+    setFull(!isFull());
+  }
+  document.addEventListener("fullscreenchange", () => {
+    // leaving real full screen with Esc also closes the filled window
+    if (!document.fullscreenElement && isFull()) setFull(false);
+  });
+
+  // ---------- pop-out (Document Picture-in-Picture, Chrome/Edge 116+) ----------
+
+  async function popOut() {
+    if (pipWin) { pipWin.focus(); return; }
+    const both = tracks.tab.active && tracks.mic.active;
+    let w;
+    try {
+      w = await window.documentPictureInPicture.requestWindow(both ? { width: 540, height: 260 } : { width: 340, height: 210 });
+    } catch (e) {
+      setStatus("Couldn't open the pop-out: " + e.message, "err");
+      return;
+    }
+    document.querySelectorAll("style").forEach((s) => w.document.head.appendChild(s.cloneNode(true)));
+    w.document.title = "Tab Pitch";
+    w.document.body.className = "pip";
+    w.document.body.appendChild(ui.readouts);
+    ui.popped.classList.add("show");
+    ui.popout.disabled = true;
+    pipWin = w;
+    w.addEventListener("pagehide", popIn, { once: true });
+    restartLoopIfRunning();
+  }
+
+  function popIn() {
+    if (!pipWin) return;
+    const w = pipWin;
+    pipWin = null;
+    ui.popped.before(ui.readouts);
+    ui.popped.classList.remove("show");
+    ui.popout.disabled = false;
+    restartLoopIfRunning();
+    if (!w.closed) w.close();
+  }
+
+  // ---------- wiring ----------
+
+  ui.tabBtn.addEventListener("click", () => {
+    if (tracks.tab.active && tracks.tab.stream) deactivate(tracks.tab);
+    else startTab();
+  });
+  ui.fileBtn.addEventListener("click", () => ui.fileIn.click());
+  ui.fileIn.addEventListener("change", () => {
+    openSong(ui.fileIn.files[0]);
+    ui.fileIn.value = "";   // so the same file can be opened again
+  });
+  ui.tone.addEventListener("click", () => {
+    if (tracks.tab.osc) deactivate(tracks.tab);
+    else startTone();
+  });
+  ui.micBtn.addEventListener("click", () => {
+    if (tracks.mic.active) deactivate(tracks.mic);
+    else startMic();
+  });
+  ui.micSel.addEventListener("change", () => {
+    localStorage.setItem(MIC_KEY, ui.micSel.value);
+    if (tracks.mic.active) startMic();   // switch over straight away
+  });
+  if (navigator.mediaDevices) {
+    navigator.mediaDevices.addEventListener("devicechange", listMics);
+    listMics();
+  }
+
+  ui.playBtn.addEventListener("click", () => (song && song.playing ? pauseSong() : playSong()));
+  ui.seek.addEventListener("input", () => { if (song) seekSong(+ui.seek.value / 1000 * song.duration); });
+  ui.vol.addEventListener("input", () => { if (song) song.vol.gain.setTargetAtTime(volumeGain(), ctx.currentTime, 0.02); });
+  ui.fileClose.addEventListener("click", closeSong);
+
+  ui.recBtn.addEventListener("click", () => (rec ? stopRec() : startRec()));
+  ui.vidSel.value = localStorage.getItem(VIDEO_KEY) || "sound";
+  ui.vidSel.addEventListener("change", () => localStorage.setItem(VIDEO_KEY, ui.vidSel.value));
+  ui.fsBtn.addEventListener("click", toggleFull);
+  ui.fsExit.addEventListener("click", toggleFull);
+
+  if ("documentPictureInPicture" in window) {
+    ui.popout.addEventListener("click", popOut);
+  } else {
+    ui.popout.disabled = true;
+    ui.popout.title = "Needs Chrome or Edge 116 or newer";
+  }
+  ui.popBack.addEventListener("click", popIn);
+
+  // drop a file anywhere on the page
+  let dragDepth = 0;
+  const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  window.addEventListener("dragenter", (e) => { if (hasFiles(e)) { dragDepth++; ui.dropzone.classList.add("show"); } });
+  window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; ui.dropzone.classList.remove("show"); } });
+  window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    ui.dropzone.classList.remove("show");
+    openSong(e.dataTransfer.files[0]);
+  });
+
+  // keyboard shortcuts
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isFull()) { setFull(false); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const tag = e.target.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    const k = e.key.toLowerCase();
+    if (k === " " && song) {
+      e.preventDefault();   // don't scroll, and don't press whichever button has focus
+      song.playing ? pauseSong() : playSong();
+    } else if (k === "r") {
+      rec ? stopRec() : startRec();
+    } else if (k === "m") {
+      tracks.mic.active ? deactivate(tracks.mic) : startMic();
+    } else if (k === "f") {
+      toggleFull();
+    }
+  });
+  document.addEventListener("keyup", (e) => {
+    // a focused button would otherwise act on Space as well
+    if (e.key === " " && song && e.target.tagName === "BUTTON") e.preventDefault();
+  });
+
+  ui.a4.addEventListener("input", () => {
+    const v = parseFloat(ui.a4.value);
+    if (v >= 400 && v <= 480) {
+      settings.a4 = v;
+      ui.a4out.textContent = v + " Hz";
+    }
+  });
+  ui.gate.addEventListener("input", () => {
+    settings.gateDb = +ui.gate.value;
+    ui.gateout.textContent = settings.gateDb + " dB";
+  });
+  ui.thresh.addEventListener("input", () => {
+    settings.threshold = +ui.thresh.value;
+    ui.threshout.textContent = settings.threshold.toFixed(2);
+  });
+  ui.toneFreq.addEventListener("input", () => {
+    const hz = toneHz();
+    ui.toneout.textContent = hz.toFixed(1) + " Hz";
+    if (tracks.tab.osc) tracks.tab.osc.frequency.setTargetAtTime(hz, ctx.currentTime, 0.02);
+  });
+
+  window.addEventListener("resize", () => drawTrail(performance.now()));
+
+  refresh();
+  drawTrail(performance.now());
+
+  // for checks from the console
+  window.tabPitch = {
+    yin, settings, tracks, popOut, popIn, step, stopLoop, startRec, stopRec, renderTake, listMics,
+    openSong, analyseBuffer, playSong, pauseSong, seekSong, closeSong, analyseGrid, toGrid,
+    get song() { return song; },
+    // the old entry point: a list of { t, tab, mic } samples
+    analyseTake(samples, startedAt) { return analyseGrid(toGrid(samples), { startedAt }); },
+    // feed any audio node into a source, e.g. a decoded MP3, in place of tab or mic
+    attachTest(build, key = "tab", label = "Test signal") {
+      ensureContext();
+      const node = build(ctx);
+      activate(tracks[key], node);
+      tracks[key].el.name.textContent = label;
+      return node;
+    },
+    stop(key) { deactivate(tracks[key]); },
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# local test files and editor settings
+test-audio/
+.claude/
+*.mp3
+*.mp4
