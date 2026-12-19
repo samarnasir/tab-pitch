@@ -365,6 +365,88 @@
     color: var(--text);
   }
 
+  /* ---------- newbie mode ---------- */
+  .top { align-items: center; }
+  .top-right { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; white-space: nowrap; }
+  .switch input {
+    appearance: none; -webkit-appearance: none; margin: 0; cursor: pointer;
+    width: 34px; height: 20px; border-radius: 10px; background: var(--line2);
+    position: relative; transition: background 0.15s; flex: none;
+  }
+  .switch input::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--text); transition: left 0.15s;
+  }
+  .switch input:checked { background: var(--green); }
+  .switch input:checked::after { left: 17px; }
+  .switch input:checked + span { color: var(--text); }
+  .newbie-only { display: none !important; }
+  body.newbie .newbie-only { display: revert !important; }
+  body.newbie button.newbie-only { display: inline-block !important; }
+
+  .plain { display: none; font: 13px system-ui, "Segoe UI", sans-serif; color: var(--muted); margin-top: 2px; }
+  .plain.ok { color: var(--green); }
+  body.newbie .plain { display: block; }
+  .labels.plainl { display: none; font-family: system-ui, "Segoe UI", sans-serif; font-size: 12px; }
+  body.newbie .labels.numl { display: none; }
+  body.newbie .labels.plainl { display: flex; }
+
+  /* the live tip, over the bottom of the graph */
+  .coach {
+    position: absolute; left: calc(50% + 33px); bottom: 16px; transform: translateX(-50%);
+    display: none; align-items: center; gap: 10px;
+    background: rgba(18, 19, 21, 0.9); border: 1px solid var(--line2); border-radius: 999px;
+    padding: 7px 18px 7px 12px; font-size: 15px; white-space: nowrap;
+    max-width: calc(100% - 100px); overflow: hidden; text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  body.newbie .coach.show { display: flex; animation: tipin 0.25s ease-out; }
+  .coach .ci { font-size: 17px; min-width: 20px; text-align: center; font-weight: 700; color: var(--muted); }
+  .coach.good { border-color: rgba(116, 211, 154, 0.55); }
+  .coach.good .ci { color: var(--green); }
+  .coach.fix { border-color: rgba(240, 180, 76, 0.6); }
+  .coach.fix .ci { color: var(--amber); }
+  #stage.full .coach { font-size: 18px; bottom: 28px; }
+  @keyframes tipin { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  /* the same tip inside the pop-out window */
+  .coachline { display: none; align-items: center; gap: 8px; padding: 6px 14px; border-top: 1px solid var(--line); font-size: 14px; }
+  body.pip.newbie .coachline.show { display: flex; }
+  .coachline.good .ci { color: var(--green); }
+  .coachline.fix .ci { color: var(--amber); }
+
+  /* small celebrations that float up and fade */
+  .cheers { position: absolute; left: calc(50% + 33px); bottom: 66px; width: 0; height: 0; pointer-events: none; }
+  #stage.full .cheers { bottom: 90px; }
+  .cheer {
+    position: absolute; left: 0; bottom: 0;
+    display: flex; align-items: center; gap: 8px; white-space: nowrap;
+    font-weight: 600; font-size: 16px; color: var(--green);
+    animation: rise 2s ease-out forwards;
+  }
+  .cheer .ce { font-size: 26px; }
+  @keyframes rise {
+    0% { opacity: 0; transform: translate(-50%, 10px) scale(0.9); }
+    15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -44px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cheer { animation: fadeonly 2s forwards; transform: translateX(-50%); }
+    @keyframes fadeonly { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+    body.newbie .coach.show { animation: none; }
+  }
+
+  /* glossary */
+  .gloss { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .term { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--panel2); }
+  .term h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: baseline; gap: 8px; }
+  .term h3 small { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .term p { margin: 0 0 8px; font-size: 14px; color: #d6d2cb; line-height: 1.5; }
+  .term p:last-child { margin-bottom: 0; }
+  .term svg { display: block; width: 100%; max-width: 380px; height: auto; margin: 6px 0 10px; }
+  .gloss-intro { color: #c9c5bd; font-size: 14px; margin: 0 0 12px; max-width: 76ch; }
+
   /* ---------- inside the pop-out window ---------- */
   body.pip { display: block; overflow: hidden; }
   body.pip #readouts { height: 100vh; gap: 0; }
@@ -422,7 +504,12 @@
 <main>
   <header class="top">
     <h1>Tab Pitch</h1>
-    <span id="status">Not listening</span>
+    <div class="top-right">
+      <span id="status">Not listening</span>
+      <label class="switch" title="Live tips, small celebrations when you sing well, and a glossary of music words">
+        <input type="checkbox" id="newbie"><span>Newbie mode</span>
+      </label>
+    </div>
   </header>
 
   <section class="toolbar" aria-label="Sources and recording">
@@ -447,6 +534,7 @@
       </select>
     </div>
     <div class="group end">
+      <button id="glossBtn" class="newbie-only" title="What words like note, key and octave mean">Words to know</button>
       <button id="fsBtn" title="Shortcut: F">Full screen</button>
       <button id="popout">Pop out</button>
     </div>
@@ -470,6 +558,7 @@
       <span class="mshape" id="matchShape"></span>
       <span class="mpct" id="matchPct"></span>
     </div>
+    <div class="coachline" id="coachLine"><span class="ci"></span><span class="ct"></span></div>
   </section>
 
   <div id="popped">
@@ -486,9 +575,17 @@
       <div class="hrec" id="hudRec"></div>
       <button id="fsExit">Exit</button>
     </div>
+    <div class="cheers" id="cheers"></div>
+    <div class="coach" id="coach" role="status" aria-live="polite"><span class="ci"></span><span class="ct"></span></div>
   </div>
 
   <section id="takes"></section>
+
+  <details class="panel newbie-only" id="glossary">
+    <summary>Words to know</summary>
+    <p class="gloss-intro">Short, plain explanations of the music words this page uses. You don't need any of them to start singing.</p>
+    <div class="gloss" id="glossBody"></div>
+  </details>
 
   <details class="panel">
     <summary>How to use</summary>
@@ -497,6 +594,7 @@
       <p>Turn on <b>Use mic</b> to sing along. Your line is amber and the track's is blue. The bar under the readouts says whether you're on the track's note, and the shape score says whether your line rises and falls with it. Wear headphones, or the mic will pick up the song from your speakers.</p>
       <p><b>Record</b> scores everything between Record and Stop, and can also save a video of the graph to download as MP4. With a file loaded, Record starts the song and stops when it ends.</p>
       <p>Chrome pauses drawing in tabs you can't see, so keep this page in its own window or use Pop out for a small tuner that floats above everything. Full mixes with chords and drums will jump around, since the detector follows one voice at a time.</p>
+      <p>New to singing? Turn on <b>Newbie mode</b> at the top. It gives live tips while you sing, such as sing a bit higher, a bit lower or hold the note steadier, puts up a small cheer when you get it right, and adds a "Words to know" glossary.</p>
       <p>Shortcuts: <kbd>Space</kbd> play or pause the file, <kbd>R</kbd> record, <kbd>M</kbd> mic, <kbd>F</kbd> full screen, <kbd>Esc</kbd> leave full screen.</p>
     </div>
   </details>
@@ -583,6 +681,8 @@
   let takeCount = 0;
   const trackKeyHist = new Array(12).fill(0);   // the track's notes since it started, for its key
   let song = null;            // the open file: buffer, pitch line, player state
+  let newbie = false;         // newbie mode: tips, cheers, plain words, glossary
+  let lastCompare = null;     // { t, cents, oct, target } from the latest you-vs-track frame
 
   // ---------- sources ----------
 
@@ -597,9 +697,10 @@
     card.innerHTML =
       '<div class="src"><i></i><span class="srcname"></span></div>' +
       '<div class="note">--</div>' +
-      '<div class="nums"><div class="cents">&nbsp;</div><div class="freq">&nbsp;</div><div class="clarity">&nbsp;</div></div>' +
+      '<div class="nums"><div class="cents">&nbsp;</div><div class="plain">&nbsp;</div><div class="freq">&nbsp;</div><div class="clarity">&nbsp;</div></div>' +
       '<div class="meter"><div class="scale"><div class="zone"></div><div class="needle"></div></div>' +
-      '<div class="labels"><span>-50</span><span>-25</span><span>0</span><span>+25</span><span>+50</span></div></div>';
+      '<div class="labels numl"><span>-50</span><span>-25</span><span>0</span><span>+25</span><span>+50</span></div>' +
+      '<div class="labels plainl"><span>Too low (flat)</span><span>In tune</span><span>Too high (sharp)</span></div></div>';
     const scale = card.querySelector(".scale");
     for (let c = -50; c <= 50; c += 5) {
       const t = document.createElement("div");
@@ -614,7 +715,7 @@
     const q = (s) => card.querySelector(s);
     const track = Object.assign(newPitchState(), {
       key, label, color, card,
-      el: { note: q(".note"), cents: q(".cents"), freq: q(".freq"), clarity: q(".clarity"), needle: q(".needle"), name: q(".srcname") },
+      el: { note: q(".note"), cents: q(".cents"), plain: q(".plain"), freq: q(".freq"), clarity: q(".clarity"), needle: q(".needle"), name: q(".srcname") },
       analyser: null, frame: null,
       node: null, stream: null, osc: null, oscGain: null, song: null,
       active: false,
@@ -1200,6 +1301,7 @@
     }
 
     updateMatch(now);
+    if (newbie) coachStep(now);
     if (song) updateFileBar();
     if (isFull()) updateHud(now);
     drawTrail(now);
@@ -1252,7 +1354,7 @@
     const el = track.el;
     track.card.classList.add("idle");
     el.note.textContent = "--";
-    el.cents.innerHTML = el.freq.innerHTML = el.clarity.innerHTML = "&nbsp;";
+    el.cents.innerHTML = el.plain.innerHTML = el.freq.innerHTML = el.clarity.innerHTML = "&nbsp;";
     el.needle.style.left = "50%";
     el.needle.className = "needle";
   }
@@ -1278,6 +1380,12 @@
       const ok = Math.abs(track.shownCents) <= IN_TUNE_CENTS;
       el.cents.textContent = centsText(c);
       el.cents.className = "cents" + (ok ? " ok" : "");
+      if (newbie) {
+        // the same reading in words, for newbie mode
+        const a = Math.abs(track.shownCents), dir = track.shownCents > 0 ? "high" : "low";
+        el.plain.textContent = ok ? "In tune" : a <= 20 ? "Close, a touch " + dir : a <= 35 ? "A little " + dir : "Too " + dir + ", between notes";
+        el.plain.className = "plain" + (ok ? " ok" : "");
+      }
       el.needle.className = "needle" + (ok ? " ok" : "");
       el.needle.style.left = (50 + Math.max(-50, Math.min(50, track.shownCents))) + "%";
       el.freq.textContent = hz.toFixed(hz < 100 ? 2 : 1) + " Hz";
@@ -1322,6 +1430,7 @@
       ui.matchVal.className = "mval" + (ok ? " ok" : "");
       ui.match.classList.remove("idle");
       matchLog.push({ t: now, ok });
+      lastCompare = { t: now, cents, oct, target: ref + 12 * oct };   // for the newbie coach
     } else {
       ui.match.classList.add("idle");
       if (now - Math.max(tab.lastPitchAt, mic.lastPitchAt) > 1500) ui.matchVal.textContent = "Waiting for both";
@@ -1368,6 +1477,362 @@
     ui.hudMatch.textContent = both ? ui.matchVal.textContent + (ui.matchShape.textContent ? ", " + ui.matchShape.textContent : "") : "";
     ui.hudMatch.className = "hmatch" + (both && ui.matchVal.classList.contains("ok") ? " ok" : "");
     if (!rec) ui.hudRec.textContent = "";
+  }
+
+  // ---------- newbie mode: live tips and small celebrations ----------
+  // Tips need to hold for a moment before they show, and stay up for a while
+  // once shown, so they read as advice and don't flicker with every frame.
+
+  const NEWBIE_KEY = "tabPitch.newbie";
+  const coachUi = { box: $("coach"), line: $("coachLine"), cheers: $("cheers") };
+  const coach = {
+    shown: null, shownAt: -1e9, candId: undefined, candSince: 0,
+    log: [],                                   // { t, cents, oct } while comparing with the track
+    streakFrom: 0, streakLevel: 0,             // how long you've been on the track's note
+    heldNote: null, heldFrom: 0, heldCheered: false,   // a note held on its own
+    lastCheerAt: -1e9, shapeCheerAt: -1e9, octaveToldAt: -1e9,
+  };
+  const STREAK_CHEERS = [[2000, "\u{1F3AF}", "Spot on!"], [5000, "\u{1F525}", "Locked in!"], [10000, "\u{1F31F}", "Amazing!"]];
+
+  function stdev(a) {
+    const m = a.reduce((x, y) => x + y, 0) / a.length;
+    return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length);
+  }
+
+  function coachStep(now) {
+    const { tab, mic } = tracks;
+    const micOn = mic.active && now - mic.lastPitchAt < 250;
+    const tabOn = tab.active && now - tab.lastPitchAt < 400;
+    let tip = null;
+    if (!mic.active) {
+      if (tab.active) tip = { id: "mic", kind: "info", icon: "\u{1F3A4}", text: "Turn on your mic to sing along and get tips" };
+    } else if (!micOn) {
+      coach.streakFrom = 0;
+      coach.streakLevel = 0;
+      coach.heldNote = null;
+      coach.log.length = 0;
+      const quiet = now - mic.lastPitchAt;
+      if (quiet < 1200) tip = coach.shown;   // keep the last tip up through a breath
+      else if (tabOn && quiet > 2500) tip = { id: "join", kind: "info", icon: "\u{1F3B5}", text: "Sing along with the track when you're ready" };
+      else if (!tab.active && quiet > 2500) tip = { id: "sing", kind: "info", icon: "\u{1F3B5}", text: "Sing any note and try to hold it" };
+    } else if (tabOn && lastCompare && now - lastCompare.t < 300) {
+      tip = coachVsTrack(now);
+    } else {
+      tip = coachAlone(now);
+    }
+    showTip(tip, now);
+  }
+
+  // singing along: are you on the track's note, and which way to go if not
+  function coachVsTrack(now) {
+    const c = lastCompare;
+    coach.heldNote = null;
+    const last = coach.log[coach.log.length - 1];
+    if (!last || last.t !== c.t) coach.log.push({ t: c.t, cents: c.cents, oct: c.oct });
+    while (coach.log.length && now - coach.log[0].t > 600) coach.log.shift();
+    if (coach.log.length < 6) return coach.shown;
+    const med = median(coach.log.map((l) => l.cents));
+    const oct = mode(coach.log.map((l) => l.oct));
+
+    if (Math.abs(med) <= MATCH_CENTS) {
+      if (!coach.streakFrom) { coach.streakFrom = now; coach.streakLevel = 0; }
+      const held = now - coach.streakFrom;
+      // a cheer that lands inside another's cooldown waits its turn rather than being dropped
+      const next = STREAK_CHEERS[coach.streakLevel];
+      if (next && held >= next[0] && cheer(next[1], next[2], now)) coach.streakLevel++;
+      if (held > 3000 && coach.streakLevel >= 1 && liveShape && liveShape.shapePct >= 85 &&
+          now - coach.shapeCheerAt > 20000 && cheer("\u{1F3B6}", "Following the tune!", now)) coach.shapeCheerAt = now;
+      // singing an octave apart is fine: say so once in a while, so it isn't a worry
+      if (oct && held > 800 && now - coach.octaveToldAt > 60000) coach.octaveToldAt = now;
+      if (oct && now - coach.octaveToldAt < 4500) {
+        const n = Math.abs(oct) === 1 ? "an octave" : Math.abs(oct) + " octaves";
+        return { id: "oct", kind: "info", icon: "\u2195", text: "You're " + n + (oct < 0 ? " lower" : " higher") + " than the singer. That's fine, it still counts" };
+      }
+      return { id: "on", kind: "good", icon: "\u2713", text: "On the note. Keep going" };
+    }
+    coach.streakFrom = 0;
+    coach.streakLevel = 0;
+    const up = med < 0;
+    const target = fullName(c.target);
+    if (Math.abs(med) > 50) {
+      return { id: up ? "up" : "down", kind: "fix", icon: up ? "\u2191" : "\u2193", text: up ? "Too low. Sing higher, up to " + target : "Too high. Sing lower, down to " + target };
+    }
+    return { id: up ? "up1" : "down1", kind: "fix", icon: up ? "\u2191" : "\u2193", text: up ? "A little low. Lift it slightly" : "A little high. Bring it down a touch" };
+  }
+
+  // singing on your own: is the note in tune and steady
+  function coachAlone(now) {
+    coach.streakFrom = 0;
+    coach.streakLevel = 0;
+    coach.log.length = 0;
+    const vals = [];
+    for (let i = history.length - 1; i >= 0 && now - history[i].t <= 700; i--) {
+      if (history[i].mic !== null) vals.push(history[i].mic);
+    }
+    if (vals.length < 8) return coach.shown;
+    // A wobble swings back and forth across its own middle many times. Moving
+    // to a new note crosses it once, so that doesn't count.
+    const mid0 = median(vals);
+    let crossings = 0, side = 0;
+    for (const v of vals) {
+      if (Math.abs(v - mid0) < 0.15) continue;   // too close to the middle to say which side it's on
+      const s = v > mid0 ? 1 : -1;
+      if (side && s !== side) crossings++;
+      side = s;
+    }
+    const swing = stdev(vals) * 100;
+    if (swing > 30 && swing < 250 && crossings >= 4) {
+      return { id: "wobble", kind: "fix", icon: "\u223F", text: "Your note is wobbling. Take a breath and hold it steady" };
+    }
+    const note = Math.round(mid0);
+    const on = vals.filter((v) => Math.round(v) === note);
+    if (on.length < vals.length * 0.7) {
+      coach.heldNote = null;
+      return null;   // moving between notes: nothing to judge
+    }
+    const cents = on.map((v) => (v - note) * 100);
+    const spread = stdev(cents);
+    const mid = median(cents);
+    const name = fullName(note);
+    if (coach.heldNote !== note) { coach.heldNote = note; coach.heldFrom = now; coach.heldCheered = false; }
+    if (spread > 30) return { id: "wobble", kind: "fix", icon: "\u223F", text: "Your note is wobbling. Take a breath and hold it steady" };
+    if (mid > 20) return { id: "down1", kind: "fix", icon: "\u2193", text: "A little high. Ease down onto " + name };
+    if (mid < -20) return { id: "up1", kind: "fix", icon: "\u2191", text: "A little low. Lift up onto " + name };
+    const steadyFor = now - coach.heldFrom;
+    if (!coach.heldCheered && steadyFor > 1000 && spread < 20 && cheer("\u{1F3B5}", "Steady " + name + "!", now)) coach.heldCheered = true;
+    return { id: "steady", kind: "good", icon: "\u2713", text: "In tune on " + name + (steadyFor > 1000 ? ". Nice and steady" : "") };
+  }
+
+  function showTip(tip, now) {
+    const id = tip ? tip.id : null;
+    if (id !== coach.candId) { coach.candId = id; coach.candSince = now; }
+    const shownId = coach.shown ? coach.shown.id : null;
+    if (id === shownId) {
+      if (tip) coach.shown = tip;   // same tip, maybe with a new note name
+      paintTip(coach.shown, false);
+      return;
+    }
+    const settle = id === null ? 900 : 350;
+    if (now - coach.candSince >= settle && now - coach.shownAt >= 1400) {
+      coach.shown = tip;
+      coach.shownAt = now;
+      paintTip(tip, true);
+    }
+  }
+
+  function paintTip(tip, fresh) {
+    for (const el of [coachUi.box, coachUi.line]) {
+      if (!tip) { el.classList.remove("show"); continue; }
+      const cls = (el === coachUi.box ? "coach" : "coachline") + " show " + tip.kind;
+      if (el.className !== cls) el.className = cls;
+      if (fresh) { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; }   // replay the slide-in
+      const ci = el.querySelector(".ci"), ct = el.querySelector(".ct");
+      if (ci.textContent !== tip.icon) ci.textContent = tip.icon;
+      if (ct.textContent !== tip.text) ct.textContent = tip.text;
+    }
+  }
+
+  // a small emoji and word that float up over the graph and fade; at most one every 2.5 s
+  function cheer(emoji, word, now) {
+    if (now - coach.lastCheerAt < 2500) return false;
+    coach.lastCheerAt = now;
+    const el = document.createElement("div");
+    el.className = "cheer";
+    el.innerHTML = '<span class="ce"></span><span class="cw"></span>';
+    el.firstChild.textContent = emoji;
+    el.lastChild.textContent = word;
+    coachUi.cheers.appendChild(el);
+    setTimeout(() => el.remove(), 2100);
+    return true;
+  }
+
+  function setNewbie(on) {
+    newbie = on;
+    document.body.classList.toggle("newbie", on);
+    if (pipWin) pipWin.document.body.classList.toggle("newbie", on);
+    $("newbie").checked = on;
+    localStorage.setItem(NEWBIE_KEY, on ? "1" : "0");
+    if (on) {
+      buildGlossary();
+    } else {
+      coach.shown = null;
+      coach.candId = undefined;
+      paintTip(null);
+      coachUi.cheers.innerHTML = "";
+    }
+  }
+
+  // ---------- glossary (newbie mode) ----------
+
+  const svgText = (x, y, str, size, fill, anchor = "start", weight = 400) =>
+    '<text x="' + x + '" y="' + y + '" font-size="' + size + '" fill="' + fill + '" text-anchor="' + anchor +
+    '" font-weight="' + weight + '" font-family="system-ui, Segoe UI, sans-serif">' + str + "</text>";
+  const svgRect = (x, y, w, h, fill, stroke, rx = 0) =>
+    '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + rx + '" fill="' + fill + '"' + (stroke ? ' stroke="' + stroke + '"' : "") + "/>";
+  const svgOpen = (w, h, label) => '<svg viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="' + label + '">';
+
+  // a little piano: marks colours keys, names "c" labels only the Cs, bracket = [fromMidi, toMidi, text]
+  function kbSvg(from, to, marks, opts = {}) {
+    const WW = 24, WH = 74, BW = 15, BH = 45;
+    const top = opts.bracket ? 28 : 1;
+    const whites = [];
+    for (let m = from; m <= to; m++) if (!IS_BLACK[m % 12]) whites.push(m);
+    const W = whites.length * WW + 2, H = top + WH + 1;
+    const xWhite = (m) => 1 + whites.indexOf(m) * WW;
+    // short keyboards would stretch to giant keys, so cap each at about twice its own size
+    let s = svgOpen(W, H, opts.label || "piano keys").replace("<svg ", '<svg style="max-width:min(380px,' + W * 2 + 'px)" ');
+    for (const m of whites) {
+      const x = xWhite(m);
+      s += svgRect(x, top, WW, WH, marks[m] || "#e9e5dc", "#8f8b82", 2);
+      if (opts.names !== false && (opts.names !== "c" || m % 12 === 0)) {
+        s += svgText(x + WW / 2, top + WH - 7, fullName(m), 7.5, marks[m] ? "#121315" : "#6f6b63", "middle", 600);
+      }
+    }
+    for (let m = from; m <= to; m++) {
+      if (!IS_BLACK[m % 12]) continue;
+      const x = xWhite(m - 1) + WW - BW / 2;
+      s += svgRect(x, top, BW, BH, marks[m] || "#202124", "#121315", 1.5);
+      if (opts.blackNames) s += svgText(x + BW / 2, top + BH - 6, noteName(m), 6.5, marks[m] ? "#121315" : "#bdb9b0", "middle", 600);
+    }
+    if (opts.bracket) {
+      const [a, b, label] = opts.bracket;
+      const xa = xWhite(a) + WW / 2, xb = xWhite(b) + WW / 2;
+      s += '<path d="M' + xa + " " + (top - 3) + " V" + (top - 10) + " H" + xb + " V" + (top - 3) + '" fill="none" stroke="#8d8a84" stroke-width="1.2"/>';
+      s += svgText((xa + xb) / 2, top - 15, label, 9.5, "#ebe8e2", "middle", 600);
+    }
+    return s + "</svg>";
+  }
+
+  function waveSvg(rows) {
+    const W = 300, RH = 46;
+    let s = svgOpen(W, rows.length * RH, "sound waves");
+    rows.forEach((r, i) => {
+      const base = i * RH + 31;
+      s += svgText(0, i * RH + 11, r.label, 10, "#8d8a84");
+      let d = "";
+      for (let x = 0; x <= W; x += 2) d += (x ? " L" : "M") + x + " " + (base - 11 * Math.sin(2 * Math.PI * r.cycles * x / W)).toFixed(1);
+      s += '<path d="' + d + '" fill="none" stroke="' + r.color + '" stroke-width="2"/>';
+    });
+    return s + "</svg>";
+  }
+
+  function meterSvg() {
+    const cx = 150;
+    let s = svgOpen(300, 62, "tuning meter");
+    s += svgRect(20, 22, 260, 2, "#3a3c41");
+    for (let x = 20; x <= 280; x += 26) s += svgRect(x - 0.5, 22, 1, 8, "#45474c");
+    s += svgRect(cx - 13, 17, 26, 12, "rgba(116,211,154,0.25)");
+    s += svgRect(cx - 1, 12, 2, 22, "#74d39a");
+    s += svgRect(cx + 78 - 1.5, 8, 3, 30, "#f0b44c", "", 1.5);
+    s += svgText(20, 54, "Flat: too low", 10, "#8d8a84");
+    s += svgText(cx, 54, "In tune", 10, "#74d39a", "middle", 600);
+    s += svgText(280, 54, "Sharp: too high", 10, "#8d8a84", "end");
+    return s + "</svg>";
+  }
+
+  function centsSvg() {
+    const x0 = 30, x1 = 270;
+    let s = svgOpen(300, 62, "a ruler of 100 cents between two keys");
+    s += svgText(150, 10, "100 cents from one key to the next", 10, "#8d8a84", "middle");
+    s += svgRect(x0, 34, x1 - x0, 1.5, "#5c5954");
+    for (let c = 0; c <= 100; c += 10) {
+      const x = x0 + (x1 - x0) * c / 100, tall = c % 50 === 0 ? 14 : 7;
+      s += svgRect(x - 0.6, 34 - tall, 1.2, tall, c === 50 ? "#f0b44c" : "#8d8a84");
+    }
+    s += svgText(x0, 52, "A4", 11, "#ebe8e2", "middle", 600);
+    s += svgText(150, 52, "50: halfway", 10, "#f0b44c", "middle");
+    s += svgText(x1, 52, "A#4", 11, "#ebe8e2", "middle", 600);
+    return s + "</svg>";
+  }
+
+  function shapeSvg() {
+    const pts = [[0, 40], [40, 40], [55, 18], [105, 18], [120, 30], [170, 30], [185, 8], [235, 8], [255, 34], [300, 34]];
+    const line = (dx, dy, color) => '<polyline points="' + pts.map(([x, y]) => (x * 0.9 + dx) + "," + (y + dy)).join(" ") +
+      '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linejoin="round"/>';
+    let s = svgOpen(300, 100, "two lines with the same shape");
+    s += line(6, 4, "#7fb2ff") + line(14, 40, "#f0b44c");
+    s += svgText(0, 96, "Blue: the singer. Amber: you, lower but the same ups and downs", 9.5, "#8d8a84");
+    return s + "</svg>";
+  }
+
+  function steadySvg() {
+    let s = svgOpen(300, 76, "a steady line and a wobbly line");
+    s += svgText(0, 22, "Steady", 10, "#74d39a", "start", 600);
+    s += svgRect(60, 17, 240, 2.5, "#74d39a", "", 1);
+    s += svgText(0, 60, "Wobbly", 10, "#f0b44c", "start", 600);
+    let d = "";
+    for (let x = 60; x <= 300; x += 2) d += (x === 60 ? "M" : " L") + x + " " + (55 + 8 * Math.sin(x / 6) * (0.55 + 0.45 * Math.sin(x / 21))).toFixed(1);
+    s += '<path d="' + d + '" fill="none" stroke="#f0b44c" stroke-width="2"/>';
+    return s + "</svg>";
+  }
+
+  function graphSvg() {
+    let s = svgOpen(300, 110, "how the graph reads");
+    for (let i = 0; i < 7; i++) {
+      const y = 4 + i * 14;
+      s += svgRect(0, y, 34, 14, IS_BLACK[(71 - i) % 12] ? "#202124" : "#e9e5dc", "#8f8b82");
+      s += svgText(30, y + 10, fullName(71 - i), 7, IS_BLACK[(71 - i) % 12] ? "#bdb9b0" : "#6f6b63", "end", 600);
+    }
+    s += '<polyline points="40,81 110,81 125,53 190,53 205,67 260,67" fill="none" stroke="#7fb2ff" stroke-width="2.5" stroke-linejoin="round"/>';
+    s += '<polyline points="48,82 118,82 133,54 198,54 213,68 268,68" fill="none" stroke="#f0b44c" stroke-width="2.5" stroke-linejoin="round" opacity="0.9"/>';
+    s += '<path d="M290 92 V24" stroke="#8d8a84" stroke-width="1.2" marker-end="url(#ah)"/>';
+    s += '<defs><marker id="ah" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#8d8a84"/></marker></defs>';
+    s += svgText(286, 14, "higher", 8.5, "#8d8a84", "end");
+    s += svgText(40, 106, "older", 8.5, "#8d8a84");
+    s += svgText(268, 106, "now", 8.5, "#8d8a84", "end");
+    return s + "</svg>";
+  }
+
+  let glossBuilt = false;
+  function buildGlossary() {
+    if (glossBuilt) return;
+    glossBuilt = true;
+    const C4 = 60, BLUE = "#7fb2ff", LIGHTBLUE = "#b7d1ff", AMBER = "#f0b44c", LIGHTAMBER = "#f5d08f";
+    const whiteMarks = {};
+    for (let m = 60; m <= 72; m++) if (!IS_BLACK[m % 12]) whiteMarks[m] = LIGHTBLUE;
+    whiteMarks[60] = whiteMarks[72] = BLUE;
+    const rangeMarks = {};
+    for (let m = 53; m <= 69; m++) rangeMarks[m] = IS_BLACK[m % 12] ? AMBER : LIGHTAMBER;
+    const terms = [
+      { t: "Reading the graph", svg: graphSvg(),
+        p: ["Each row is one piano key, named on the keyboard at the left. Higher up means a higher sound.",
+            "The lines slide left as time passes, so the newest sound is on the right. Blue is the track and amber is you. When you sing what the track sings, the two lines sit on top of each other."] },
+      { t: "Pitch", svg: waveSvg([{ label: "Low pitch: slow wiggles", cycles: 3, color: AMBER }, { label: "High pitch: fast wiggles", cycles: 9, color: BLUE }]),
+        p: ["How high or low a sound is. A whistle is high and a big drum is low. Sound is air wiggling back and forth, and the faster it wiggles, the higher it sounds."] },
+      { t: "Note", svg: kbSvg(C4, 71, {}, { blackNames: true, label: "one octave of piano keys with their names" }),
+        p: ["A pitch with a name. Music uses only 12 names, C, C#, D, D#, E, F, F#, G, G#, A, A# and B, and they repeat all the way along the piano. Each key plays one note."] },
+      { t: "Octave", s: "12 keys up", svg: kbSvg(C4, 72, { 60: AMBER, 72: AMBER }, { bracket: [60, 72, "1 octave = 12 keys"], label: "C4 and C5 highlighted, one octave apart" }) +
+          waveSvg([{ label: "C4", cycles: 3, color: AMBER }, { label: "C5: wiggles twice as fast", cycles: 6, color: AMBER }]),
+        p: ["Count up 12 keys from any note and you land on the same name again, only higher. That jump is an octave.",
+            "The number says which octave a note is in. C4 is the C near the middle of a piano and C5 is the next C up. Notes an octave apart sound so alike that men and women often sing the same tune an octave apart. This app counts that as a match."] },
+      { t: "Semitone", s: "or half step", svg: kbSvg(C4, 65, { 60: AMBER, 61: AMBER, 64: BLUE, 65: BLUE }, { blackNames: true, label: "C to C sharp, and E to F" }),
+        p: ["The smallest step in music: from one key to the very next one, black or white. C to C# is one semitone. So is E to F, where there's no black key between them. Twelve semitones make an octave."] },
+      { t: "Sharp, flat and in tune", svg: meterSvg(),
+        p: ["When you sing, sharp means a bit too high and flat means a bit too low. In tune means right in the middle of the note, and the needle on the meter turns green.",
+            "In a note's name, # is said \"sharp\" and means the black key just above. C# sits just above C."] },
+      { t: "Cents", svg: centsSvg(),
+        p: ["A ruler for tiny differences in pitch. From one key to the next is 100 cents. Within 5 cents sounds in tune to nearly everyone. At 50 cents you're halfway to the next note."] },
+      { t: "Hz", s: "hertz",
+        p: ["How many times a second the sound wiggles. A4 is 440 Hz, so it wiggles 440 times every second. Double the number and you go up an octave: A5 is 880 Hz."] },
+      { t: "Key", svg: kbSvg(C4, 72, whiteMarks, { label: "the notes of C major: all the white keys" }),
+        p: ["Most songs stick to 7 of the 12 notes, and one of them feels like home, the note the tune wants to end on. That set of notes is the key.",
+            "A song in C major uses only the white keys, with C as home (the darker keys above). Being \"on key\" means the notes you sing come from that set."] },
+      { t: "Major and minor",
+        p: ["The two most common kinds of key. Major tends to sound bright and happy. Minor tends to sound sad or serious."] },
+      { t: "Melody shape", svg: shapeSvg(),
+        p: ["Which way the tune moves: up, down or staying put. If your line rises and falls in the same places as the singer's, you're following the shape, even in a different octave."] },
+      { t: "Steady", svg: steadySvg(),
+        p: ["Holding a note without it shaking. On the graph a steady note is a flat line. A wobbly one zigzags. Good breath support helps: breathe in low, then let the air out slowly and evenly."] },
+      { t: "Range", svg: kbSvg(48, 76, rangeMarks, { names: "c", label: "a band of keys from F3 to A4 highlighted" }),
+        p: ["All the notes from the lowest to the highest you can sing comfortably. Most people have about an octave and a half. Pick songs that sit inside yours and singing gets much easier."] },
+      { t: "Timing",
+        p: ["How late you are when the tune changes note. A little behind is normal, since you hear the change first and then follow it. Bluetooth headphones add extra delay."] },
+      { t: "Clarity",
+        p: ["How sure the app is about what it hears. One clear voice scores high. Breathy singing or music in the background brings it down, and then the readings jump around more."] },
+    ];
+    $("glossBody").innerHTML = terms.map((x) =>
+      '<div class="term"><h3>' + x.t + (x.s ? " <small>" + x.s + "</small>" : "") + "</h3>" + (x.svg || "") +
+      x.p.map((q) => "<p>" + q + "</p>").join("") + "</div>").join("");
   }
 
   // ---------- comparing two pitch lines ----------
@@ -2283,7 +2748,7 @@
     }
     document.querySelectorAll("style").forEach((s) => w.document.head.appendChild(s.cloneNode(true)));
     w.document.title = "Tab Pitch";
-    w.document.body.className = "pip";
+    w.document.body.className = "pip" + (newbie ? " newbie" : "");
     w.document.body.appendChild(ui.readouts);
     ui.popped.classList.add("show");
     ui.popout.disabled = true;
@@ -2341,6 +2806,17 @@
   ui.vidSel.addEventListener("change", () => localStorage.setItem(VIDEO_KEY, ui.vidSel.value));
   ui.fsBtn.addEventListener("click", toggleFull);
   ui.fsExit.addEventListener("click", toggleFull);
+
+  $("newbie").addEventListener("change", (e) => {
+    setNewbie(e.target.checked);
+    if (newbie) $("glossary").open = true;
+  });
+  $("glossBtn").addEventListener("click", () => {
+    const g = $("glossary");
+    g.open = true;
+    g.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  setNewbie(localStorage.getItem(NEWBIE_KEY) === "1");
 
   if ("documentPictureInPicture" in window) {
     ui.popout.addEventListener("click", popOut);

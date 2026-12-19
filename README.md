@@ -10,6 +10,8 @@ Turn on a track and your mic together to sing along. Your line (amber) is drawn 
 
 Record scores everything between Record and Stop: how much of the time you were on the same notes, your tuning, whether you stayed in the song's key, how well you followed the melody's rises and falls, and how far behind you were. It can also save a 1280x720 video of the graph, with sound, to download as MP4.
 
+Newbie mode (the switch at the top) is for people new to singing. It gives live tips while you sing, like sing higher, sing lower or hold the note steadier, puts up a small cheer when you hold a note well or stay on the track's note, writes the meter readings in plain words, and adds a "Words to know" glossary with pictures for terms like octave, key and cents.
+
 Pop out opens a small tuner window that stays above other apps. Full screen shows the whole keyboard from G1 to B6 with every key named.
 
 ## Browser support
