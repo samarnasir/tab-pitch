@@ -122,6 +122,17 @@
   #recBtn.recording { border-color: var(--red); color: var(--red); font-family: var(--mono); }
   #recBtn.recording::before { border-radius: 2px; }
 
+  /* a one-off note, like the mic fading warning */
+  .notice {
+    display: flex; gap: 14px; align-items: flex-start;
+    background: rgba(240, 180, 76, 0.08); border: 1px solid rgba(240, 180, 76, 0.45);
+    border-radius: 14px; padding: 12px 16px;
+  }
+  .notice[hidden] { display: none; }
+  .notice p { margin: 0; font-size: 14px; line-height: 1.55; color: #d6d2cb; }
+  .notice b { color: var(--amber); }
+  .notice button { flex: none; }
+
   /* ---------- file bar ---------- */
   .filebar {
     background: var(--panel);
@@ -171,6 +182,14 @@
     min-width: 0;
   }
   .src .srcname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* input level: how loud the sound arriving is, with the noise gate marked */
+  .src .lvl {
+    margin-left: auto; flex: none; position: relative;
+    width: 72px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden;
+  }
+  .src .lvl i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; height: auto; display: block; border-radius: 0; background: var(--src); opacity: 0.85; }
+  .src .lvl i.low { background: var(--faint); }
+  .src .lvl b { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.7; }
   .src i { width: 8px; height: 8px; border-radius: 50%; background: var(--src); display: inline-block; flex: none; }
   .note {
     font-size: 96px;
@@ -615,6 +634,11 @@
     </div>
   </section>
 
+  <section class="notice" id="fadeHint" hidden role="alert">
+    <p><b>Your mic is fading out long notes.</b> Your line stopped while the sound slowly died away, which usually means your computer is filtering steady sounds as background noise. On Windows, open Settings, then System, then Sound, pick your microphone, and turn off Audio enhancements, plus Voice clarity or Voice focus if you see them. Laptop sound apps from Realtek, Dolby or similar can do the same thing, so look for noise reduction there too. The bar next to the mic's name shows how loud the sound arriving is.</p>
+    <button id="fadeOk">Got it</button>
+  </section>
+
   <section class="filebar" id="filebar" hidden aria-label="Song file">
     <button class="primary" id="playBtn" title="Shortcut: Space">Play</button>
     <span class="fname" id="fileName"></span>
@@ -718,6 +742,7 @@
   const TRAIL_SECONDS = 8;
   const IN_TUNE_CENTS = 5;
   const HOLD_MS = 150;          // how long a tracked note may drop out and still be followed
+  const GATE_HOLD_DB = 12;      // a note already being followed is heard this far below the noise gate
   const LOOSEN = 0.15;          // how much looser the follow-on check is than the main one
   const LEAP = 7;               // semitones; bigger jumps need a second frame to agree
   const IDLE_MS = 400;          // after this long without pitch, the readout greys out
@@ -787,7 +812,8 @@
     card.className = "readout idle";
     card.style.setProperty("--src", color);
     card.innerHTML =
-      '<div class="src"><i></i><span class="srcname"></span></div>' +
+      '<div class="src"><i></i><span class="srcname"></span>' +
+      '<span class="lvl" title="How loud the sound coming in is. Below the white mark the app treats it as silence."><i></i><b></b></span></div>' +
       '<div class="note">--</div>' +
       '<div class="nums"><div class="cents">&nbsp;</div><div class="plain">&nbsp;</div><div class="freq">&nbsp;</div><div class="clarity">&nbsp;</div></div>' +
       '<div class="meter"><div class="scale"><div class="zone"></div><div class="needle"></div></div>' +
@@ -807,7 +833,7 @@
     const q = (s) => card.querySelector(s);
     const track = Object.assign(newPitchState(), {
       key, label, color, card,
-      el: { note: q(".note"), cents: q(".cents"), plain: q(".plain"), freq: q(".freq"), clarity: q(".clarity"), needle: q(".needle"), name: q(".srcname") },
+      el: { note: q(".note"), cents: q(".cents"), plain: q(".plain"), freq: q(".freq"), clarity: q(".clarity"), needle: q(".needle"), name: q(".srcname"), lvl: q(".lvl i"), gate: q(".lvl b") },
       analyser: null, frame: null,
       node: null, stream: null, osc: null, oscGain: null, song: null,
       active: false,
@@ -905,8 +931,15 @@
   // code runs live and over a whole file.
   function trackPitch(st, frame, sampleRate, now) {
     let result = null;
-    if (rmsDb(frame) > settings.gateDb) {
+    const level = rmsDb(frame);
+    st.levelDb = level;
+    // While a note is being followed it may fade well below the gate and still be
+    // heard, as long as it stays on that note. A new note has to clear the full gate.
+    const following = st.lastHz && now - st.lastPitchAt < HOLD_MS;
+    const faint = level <= settings.gateDb;
+    if (!faint || (following && level > settings.gateDb - GATE_HOLD_DB)) {
       result = yin(frame, sampleRate, settings.threshold);
+      if (faint && result && Math.abs(12 * Math.log2(result.hz / st.lastHz)) >= 1) result = null;
       // Breathy voices often miss the cutoff mid-note. While a note is being
       // tracked, accept a looser match if it stays within a semitone of it.
       if (!result && st.lastHz && now - st.lastPitchAt < HOLD_MS) {
@@ -1100,6 +1133,9 @@
         audio: {
           deviceId: id ? { exact: id } : undefined,
           echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+          // also ask for no built-in voice isolation, where the browser offers it;
+          // it treats a long steady note as background noise and fades it out
+          voiceIsolation: false,
         },
       });
     } catch (e) {
@@ -1118,6 +1154,7 @@
     activate(tracks.mic, ctx.createMediaStreamSource(s), { stream: s });
     const label = s.getAudioTracks()[0].label;
     tracks.mic.el.name.textContent = label ? "Mic: " + label : "Your mic";
+    watchForFading();
     listMics();   // labels become readable after the first permission
   }
 
@@ -1370,7 +1407,12 @@
   }
 
   function step(now) {
-    for (const t of trackList) if (t.active) render(t, detect(t, now), now);
+    for (const t of trackList) {
+      if (!t.active) continue;
+      render(t, detect(t, now), now);
+      paintLevel(t);
+    }
+    checkFade(now);
 
     // what each source is sounding this frame, for the shape score and recording
     const sample = {
@@ -1496,6 +1538,60 @@
       // keep the last note on screen, greyed out
       track.card.classList.add("idle");
     }
+  }
+
+  // ---------- spotting a mic that fades out long notes ----------
+  // Noise reduction in Windows and in many laptops treats a long steady note as
+  // background hum and turns it down over a second or so. The line then stops
+  // while you're still singing. The giveaway is a held note whose level slides
+  // down a long way before the line ends, where stopping yourself is a quick drop.
+  const FADE_KEY = "tabPitch.fadeHintSeen";
+  const fade = { log: [], wasOn: false, count: 0, firstAt: 0, shown: false };
+
+  function watchForFading() {
+    fade.log.length = 0;
+    fade.wasOn = false;
+  }
+
+  function checkFade(now) {
+    const mic = tracks.mic;
+    if (!mic.active || fade.shown) return;
+    const on = mic.lastPitchAt === now;
+    fade.log.push({ t: now, db: mic.levelDb, m: on ? mic.curMidi : null });
+    while (fade.log.length && now - fade.log[0].t > 2500) fade.log.shift();
+    if (on) { fade.wasOn = true; return; }
+    if (!fade.wasOn || now - mic.lastPitchAt < 200) return;
+    fade.wasOn = false;   // the line just ended: look at how it ended
+    const seg = fade.log.filter((f) => f.m !== null && f.t <= mic.lastPitchAt && f.t > mic.lastPitchAt - 1500);
+    if (seg.length < 20 || seg[seg.length - 1].t - seg[0].t < 900) return;
+    const mid = median(seg.map((f) => f.m));
+    if (seg.some((f) => Math.abs(f.m - mid) > 0.8)) return;   // not one steady note
+    let peak = 0;
+    seg.forEach((f, i) => { if (f.db > seg[peak].db) peak = i; });
+    const last = seg[seg.length - 1];
+    if (seg[peak].db - last.db < 15 || last.t - seg[peak].t < 400) return;
+    // a fade is already well down 0.3 s before the end; stopping yourself isn't
+    const before = seg.filter((f) => f.t <= last.t - 300 && f.t >= seg[peak].t);
+    if (!before.length || seg[peak].db - before[before.length - 1].db < 6) return;
+    if (!fade.count || now - fade.firstAt > 90000) { fade.count = 0; fade.firstAt = now; }
+    fade.count++;
+    fadeLog.push({ at: Math.round(now), dropDb: Math.round(seg[peak].db - last.db), overMs: Math.round(last.t - seg[peak].t) });
+    if (fade.count >= 2 && localStorage.getItem(FADE_KEY) !== "1") {
+      fade.shown = true;
+      $("fadeHint").hidden = false;
+    }
+  }
+  const fadeLog = [];   // for checks from the console
+
+  // the level bar runs from -70 dB (empty) to -10 dB (full); it jumps up and eases down
+  const LVL_LO = -70, LVL_HI = -10;
+  const lvlPct = (db) => Math.max(0, Math.min(100, (db - LVL_LO) / (LVL_HI - LVL_LO) * 100));
+  function paintLevel(t) {
+    const db = t.levelDb === undefined ? LVL_LO : t.levelDb;
+    t.shownLevel = db > (t.shownLevel ?? LVL_LO) ? db : (t.shownLevel ?? LVL_LO) * 0.9 + db * 0.1;
+    t.el.lvl.style.width = lvlPct(t.shownLevel).toFixed(1) + "%";
+    t.el.lvl.classList.toggle("low", t.shownLevel <= settings.gateDb);
+    t.el.gate.style.left = lvlPct(settings.gateDb) + "%";
   }
 
   function centsText(c) {
@@ -2918,6 +3014,11 @@
   ui.fsBtn.addEventListener("click", toggleFull);
   ui.fsExit.addEventListener("click", toggleFull);
 
+  $("fadeOk").addEventListener("click", () => {
+    $("fadeHint").hidden = true;
+    localStorage.setItem(FADE_KEY, "1");
+  });
+
   $("newbie").addEventListener("change", (e) => {
     setNewbie(e.target.checked);
     if (newbie) $("glossary").open = true;
@@ -3065,6 +3166,7 @@
     yin, settings, tracks, popOut, popIn, step, stopLoop, startRec, stopRec, renderTake, listMics,
     openSong, analyseBuffer, playSong, pauseSong, seekSong, closeSong, analyseGrid, toGrid,
     get song() { return song; },
+    fadeLog,
     // the old entry point: a list of { t, tab, mic } samples
     analyseTake(samples, startedAt) { return analyseGrid(toGrid(samples), { startedAt }); },
     // feed any audio node into a source, e.g. a decoded MP3, in place of tab or mic
